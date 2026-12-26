@@ -65,8 +65,22 @@ async def propose(text, items):
         res = await client.post(
             "https://api.groq.com/openai/v1/chat/completions",
             json=body,
-            headers={"Authorization": "Bearer " + os.environ["GROQ_API_KEY"]},
+            headers={"Authorization": "Bearer " + os.environ["GROQ_API_KEY"].strip()},
         )
+        if (
+            res.status_code in (400, 404)
+            and res.json().get("error", {}).get("code")
+            in {"model_decommissioned", "model_not_found", "tool_use_failed"}
+            and body["model"] != "openai/gpt-oss-20b"
+        ):
+            body["model"] = "openai/gpt-oss-20b"
+            res = await client.post(
+                "https://api.groq.com/openai/v1/chat/completions",
+                json=body,
+                headers={
+                    "Authorization": "Bearer " + os.environ["GROQ_API_KEY"].strip()
+                },
+            )
         calls = (
             res.raise_for_status().json()["choices"][0]["message"].get("tool_calls")
             or []

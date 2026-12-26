@@ -743,8 +743,25 @@ async def respond(turn, call):
                     )
                 try:
                     plan = await planner.propose(turn.text, items)
+                except httpx.HTTPStatusError as exc:
+                    status = exc.response.status_code
+                    reason = {
+                        400: "request rejected",
+                        401: "invalid API key",
+                        403: "access denied",
+                        404: "model unavailable",
+                        429: "rate limit reached",
+                    }.get(status, "provider unavailable")
+                    return (
+                        f"Groq search failed ({status}, {reason}). Switch off AI search to retry locally.",
+                        {"error": True},
+                    )
+                except httpx.RequestError:
+                    return (
+                        "Groq connection failed. Switch off AI search to retry locally.",
+                        {"error": True},
+                    )
                 except (
-                    httpx.HTTPError,
                     KeyError,
                     ValueError,
                     IndexError,
@@ -752,7 +769,7 @@ async def respond(turn, call):
                     AttributeError,
                 ):
                     return (
-                        "AI search is unavailable. Switch it off to retry locally.",
+                        "Invalid search proposal. Switch off AI search to retry locally.",
                         {"error": True},
                     )
                 if plan is None:
