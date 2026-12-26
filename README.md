@@ -76,3 +76,7 @@ GitHub Actions is configured to test every push and pull request. See WALKTHROUG
 ## AI usage log
 
 Codex inspected the supplied brief and dataset, generated the backend, chat interface, checks and documentation, ran local evaluations and debugged SDK integration. Review the implementation and rerun the checks before making any authorship or understanding declaration.
+
+### Verify the deployed service
+
+Run `python verify_live.py https://YOUR-HOST` first. After setting GROQ_API_KEY privately in Render and confirming the Groq account uses the free plan, run `python verify_live.py https://YOUR-HOST --ai`. The AI check sends one synthetic food request through the optional provider path. It verifies a safe preview and checks that no order was placed. A missing key fails explicitly.
