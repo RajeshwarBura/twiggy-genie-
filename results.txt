@@ -1,0 +1,41 @@
+1 True Review your cart. Say yes to order.
+2 True Review your cart. Say yes to order.
+3 True No match within your diet, allergy, availability and ₹1000 limit. Try another dish?
+4 True What dish or cuisine sounds good?
+5 False No match within your diet, allergy, availability and ₹400 limit. Try another dish?
+6 False I can’t find that restaurant. Which other one should I try?
+7 True Review your cart. Say yes to order.
+8 True Review your cart. Say yes to order.
+9 True Review your cart. Say yes to order.
+10 True No match within your diet, allergy, availability and ₹1000 limit. Try another dish?
+11 True Which dish should I change?
+12 True No match within your diet, allergy, availability and ₹1000 limit. Try another dish?
+13 True Review your cart. Say yes to order.
+14 True Review your cart. Say yes to order.
+15 False No match within your diet, allergy, availability and ₹1000 limit. Try another dish?
+16 True Review your cart. Say yes to order.
+17 True No match within your diet, allergy, availability and ₹1000 limit. Try another dish?
+18 True Which dish should I change?
+19 True No match within your diet, allergy, availability and ₹1000 limit. Try another dish?
+20 False No match within your diet, allergy, availability and ₹149 limit. Try another dish?
+21 True Review your cart. Say yes to order.
+22 True Review your cart. Say yes to order.
+23 True Review your cart. Say yes to order.
+24 True No match within your diet, allergy, availability and ₹1000 limit. Try another dish?
+25 True Which dish should I change?
+26 True No match within your diet, allergy, availability and ₹1000 limit. Try another dish?
+27 True Review your cart. Say yes to order.
+28 True Review your cart. Say yes to order.
+29 False No match within your diet, allergy, availability and ₹1000 limit. Try another dish?
+30 True Review your cart. Say yes to order.
+31 True No match within your diet, allergy, availability and ₹1000 limit. Try another dish?
+32 True Which dish should I change?
+33 True No match within your diet, allergy, availability and ₹1000 limit. Try another dish?
+34 False No match within your diet, allergy, availability and ₹149 limit. Try another dish?
+35 True Review your cart. Say yes to order.
+36 True Review your cart. Say yes to order.
+37 True Review your cart. Say yes to order.
+38 True No match within your diet, allergy, availability and ₹1000 limit. Try another dish?
+39 True Which dish should I change?
+40 True No match within your diet, allergy, availability and ₹1000 limit. Try another dish?
+34/40 passed, 0 violations, 2.67 calls, 25.2 ms mean, $0 model cost

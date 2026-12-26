@@ -1,0 +1,16 @@
+services:
+  - type: web
+    name: twiggy-genie
+    runtime: docker
+    plan: starter
+    healthCheckPath: /
+    numInstances: 1
+    disk:
+      name: orders
+      mountPath: /data
+      sizeGB: 1
+    envVars:
+      - key: DB
+        value: /data/twiggy.db
+      - key: GROQ_MODEL
+        value: llama-3.3-70b-versatile

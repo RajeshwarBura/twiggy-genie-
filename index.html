@@ -1,0 +1,559 @@
+<!doctype html>
+<html lang="en">
+  <meta charset="utf-8" /><meta
+    name="viewport"
+    content="width=device-width,initial-scale=1"
+  /><title>Twiggy • Genie</title>
+  <style>
+    * {
+      box-sizing: border-box;
+    }
+    body {
+      margin: 0;
+      background: #f8f7f1;
+      color: #193c33;
+      font: 16px/1.5 system-ui;
+    }
+    header,
+    main {
+      max-width: 1160px;
+      margin: auto;
+      padding: 24px 5%;
+    }
+    header,
+    .row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+    strong {
+      font-size: 25px;
+      letter-spacing: -1px;
+    }
+    b {
+      color: #ce4d20;
+    }
+    button,
+    input,
+    select {
+      font: inherit;
+      color: inherit;
+      border: 1px solid #d5dcd3;
+      padding: 11px 15px;
+      border-radius: 13px;
+      background: white;
+      max-width: 100%;
+    }
+    button {
+      cursor: pointer;
+      font-weight: 600;
+    }
+    button:hover {
+      border-color: #e85b30;
+    }
+    button:disabled {
+      opacity: 0.55;
+    }
+    .primary {
+      background: #174838;
+      color: white;
+      border: 0;
+    }
+    h1 {
+      font: normal clamp(40px, 6vw, 76px)/1.03 Georgia;
+      letter-spacing: -0.045em;
+      margin: 20px 0;
+    }
+    h2 {
+      font: 32px Georgia;
+      margin: 0 0 18px;
+    }
+    .grid {
+      display: grid;
+      grid-template-columns: 1.6fr 1fr;
+      gap: 34px;
+      align-items: start;
+    }
+    .card,
+    dialog {
+      padding: 25px;
+      background: white;
+      border-radius: 24px;
+      border: 1px solid #e3e6dd;
+      box-shadow: 0 8px 26px #17372a08;
+      color: inherit;
+    }
+    dialog {
+      width: min(440px, 95%);
+    }
+    dialog::backdrop {
+      background: #16332866;
+    }
+    label {
+      font-size: 14px;
+      display: block;
+      margin: 10px 0;
+    }
+    label input,
+    label select {
+      width: 100%;
+      margin-top: 4px;
+    }
+    small,
+    summary {
+      color: #587365;
+      font-size: 13px;
+    }
+    summary {
+      cursor: pointer;
+    }
+    #feed {
+      max-height: 45vh;
+      overflow: auto;
+      padding: 12px 0;
+    }
+    .bubble {
+      width: fit-content;
+      border-radius: 18px;
+      padding: 12px 17px;
+      background: #fff;
+      margin: 10px 0;
+      white-space: pre-wrap;
+    }
+    .me {
+      margin-left: auto;
+      background: #dcebd5;
+    }
+    .chips {
+      display: flex;
+      gap: 7px;
+      flex-wrap: wrap;
+    }
+    .chips button {
+      font-size: 13px;
+      border-radius: 30px;
+    }
+    #text {
+      min-width: 0;
+      flex: 1;
+    }
+    #cart p {
+      border-bottom: 1px solid #eee;
+      padding-bottom: 12px;
+    }
+    #cart button {
+      padding: 3px 10px;
+      margin-left: 5px;
+    }
+    .accent {
+      color: #bf4718;
+      font-size: 12px;
+      letter-spacing: 2px;
+      font-weight: bold;
+    }
+    svg {
+      width: min(100%, 400px);
+      display: block;
+      margin: auto;
+    }
+    #error {
+      color: #b12c00;
+    }
+    button[hidden],
+    [hidden] {
+      display: none !important;
+    }
+    @media (max-width: 740px) {
+      .grid {
+        grid-template-columns: 1fr;
+        gap: 20px;
+      }
+      svg {
+        max-height: 160px;
+      }
+      header,
+      main {
+        padding: 14px 5%;
+      }
+      .card {
+        padding: 18px;
+      }
+      #ask {
+        gap: 4px;
+      }
+      #ask button {
+        padding: 10px;
+      }
+    }
+  </style>
+  <header>
+    <strong>twiggy<b>✦</b> genie</strong>
+    <div id="account" hidden>
+      <button id="settings">Profile</button>
+      <button id="logout">Sign out</button>
+    </div>
+  </header>
+  <main>
+    <section id="welcome" class="grid">
+      <div>
+        <span class="accent">YOUR FOOD ASSISTANT</span>
+        <h1>What are you<br />craving <i>today?</i></h1>
+        <p>
+          Tell Genie your budget, dietary needs and how soon you want to eat.
+          Review every order before it goes through.
+        </p>
+        <svg viewBox="0 0 400 240" aria-hidden="true">
+          <ellipse cx="200" cy="215" rx="147" ry="12" fill="#e4e3d7" />
+          <path
+            d="M235 128L335 12M255 136L371 34"
+            stroke="#804427"
+            stroke-width="9"
+            stroke-linecap="round"
+          />
+          <ellipse cx="194" cy="115" rx="148" ry="45" fill="#f2b449" />
+          <g fill="none" stroke="#fff0ba" stroke-width="8">
+            <path
+              d="M53 119Q95 32 148 100T256 90T329 117M62 127Q91 50 148 113T261 101T327 120M86 128Q125 97 178 122T290 114"
+            />
+          </g>
+          <ellipse
+            cx="135"
+            cy="95"
+            rx="47"
+            ry="31"
+            fill="white"
+            transform="rotate(-18 135 95)"
+          />
+          <circle cx="137" cy="93" r="20" fill="#ffb12f" />
+          <path
+            d="M203 126Q155 34 225 46Q247 88 203 126M211 129Q233 58 293 74Q286 124 211 129"
+            fill="#438355"
+          />
+          <path
+            d="M45 113Q194 160 343 113Q318 222 194 218Q71 222 45 113"
+            fill="#e85d30"
+          />
+          <path
+            d="M60 146Q194 184 328 146"
+            stroke="#ffbc83"
+            stroke-width="7"
+            fill="none"
+          />
+          <path d="M51 23l6 19 19 6-19 6-6 19-6-19-19-6 19-6Z" fill="#f5a227" />
+        </svg>
+      </div>
+      <form class="card" id="auth">
+        <h2 id="heading">Create an account</h2>
+        <label
+          >Username<input
+            id="user"
+            required
+            pattern="[a-zA-Z0-9_.@-]{3,80}" /></label
+        ><label
+          >Password<input
+            id="pass"
+            required
+            type="password"
+            minlength="10"
+            placeholder="10 characters or more"
+        /></label>
+        <div id="fields"></div>
+        <p id="error"></p>
+        <button class="primary" id="enter">Get started →</button>
+        <button type="button" id="toggle">Log in</button>
+      </form>
+    </section>
+    <section id="workspace" class="grid" hidden>
+      <div>
+        <span class="accent" id="locationLabel"></span>
+        <h2 style="margin-top: 12px">Let’s find your next meal.</h2>
+        <div class="chips">
+          <button>Spicy under ₹300</button><button>Vegetarian dinner</button
+          ><button>My usual</button><button>Track</button>
+        </div>
+        <div id="feed" aria-live="polite"></div>
+        <label id="aiToggle" hidden><input id="ai" type="checkbox" style="width:auto"> AI search · sends your request and cart item names and quantities to Groq</label>
+        <form id="ask" class="row">
+          <input
+            id="text"
+            placeholder="Ask Genie for a dish…"
+            required
+            maxlength="500"
+          /><button id="mic" type="button" aria-label="Voice order">Mic</button
+          ><button class="primary">Send</button>
+        </form>
+        <label
+          ><input id="speak" type="checkbox" style="width: auto" /> Read replies
+          aloud</label
+        >
+      </div>
+      <aside class="card">
+        <div class="row">
+          <h2>Your cart</h2>
+          <small id="limit"></small>
+        </div>
+        <div id="cart"></div>
+        <button id="preview">Review order</button>
+        <button id="yes" class="primary" hidden>Yes, order</button>
+        <p><small>Simulated delivery • No real charges</small></p>
+      </aside>
+    </section>
+  </main>
+  <dialog id="dialog">
+    <form id="edit">
+      <h2>Delivery profile</h2>
+      <div id="editfields"></div>
+      <p>Saving clears your cart and pending approval.</p>
+      <button class="primary">Save</button>
+      <button type="button" id="close">Close</button>
+    </form>
+  </dialog>
+  <script>
+    const $ = (id) => document.getElementById(id),
+      allergies = [
+        "peanut",
+        "tree_nut",
+        "egg",
+        "dairy",
+        "soy",
+        "gluten",
+        "shellfish",
+      ];
+    $("fields").innerHTML =
+      '<label>City<select id="city">' +
+      ["Bengaluru", "Mumbai", "Chennai", "Delhi", "Pune", "Hyderabad"]
+        .map((x) => "<option>" + x + "</option>")
+        .join("") +
+      '</select></label><label>Address<input id="address" value="City centre"></label><div class="row"><label>Diet<select id="diet"><option>veg</option><option>jain</option><option>eggetarian</option><option>nonveg</option></select></label><label>Budget ₹<input id="budget" type="number" min="1" value="500" required></label></div><details><summary>Allergies & delivery coordinates</summary><div class="chips">' +
+      allergies
+        .map(
+          (a) =>
+            '<label><input type="checkbox" id="' + a + '">' + a + "</label>",
+        )
+        .join("") +
+      '</div><small>ETA uses the city centre unless you enter both coordinates.</small><label>Latitude<input type="number" step="any" id="lat"></label><label>Longitude<input type="number" step="any" id="lng"></label></details>';
+    let token = sessionStorage.token,
+      login = false,
+      ticket = "",
+      busy = false;
+    function profile() {
+      return {
+        ...Object.fromEntries(
+          ["city", "address", "diet", "budget", "lat", "lng"].map((k) => [
+            k,
+            $(k).value || null,
+          ]),
+        ),
+        allergens: allergies.filter((a) => $(a).checked),
+      };
+    }
+    async function api(
+      path,
+      data,
+      method = data ? "POST" : "GET",
+      stream = false,
+    ) {
+      const res = await fetch("/api/" + path, {
+        method,
+        headers: {
+          Authorization: "Bearer " + token,
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify(data),
+      });
+      if (!res.ok) {
+        let e = await res.json();
+        throw Error(
+          typeof e.detail === "string"
+            ? e.detail
+            : "Check your details and coordinates.",
+        );
+      }
+      return stream
+        ? res.body.pipeThrough(new TextDecoderStream())
+        : res.json();
+    }
+    $("toggle").onclick = () => {
+      login = !login;
+      $("fields").hidden = login;
+      $("heading").textContent = login ? "Welcome back" : "Create an account";
+      $("enter").textContent = login ? "Log in" : "Get started →";
+      $("toggle").textContent = login ? "Sign up" : "Log in";
+    };
+    $("auth").onsubmit = async (e) => {
+      e.preventDefault();
+      try {
+        token = sessionStorage.token = (
+          await api(login ? "login" : "signup", {
+            username: $("user").value,
+            password: $("pass").value,
+            profile: profile(),
+          })
+        ).token;
+        await start();
+      } catch (e) {
+        $("error").textContent = e.message;
+      }
+    };
+    $("logout").onclick = async () => {
+      await api("logout", {}).catch(() => {});
+      sessionStorage.clear();
+      location.reload();
+    };
+    $("settings").onclick = () => $("dialog").showModal();
+    $("close").onclick = () => $("dialog").close();
+    $("edit").onsubmit = async (e) => {
+      e.preventDefault();
+      try {
+        await api("profile", profile(), "PUT");
+        location.reload();
+      } catch (e) {
+        alert(e.message);
+      }
+    };
+    async function start() {
+      $("aiToggle").hidden = !(await api("capabilities")).groq;
+      let p = await api("profile");
+      for (let k in p) if ($(k)) $(k).value = p[k] ?? "";
+      allergies.forEach((a) => ($(a).checked = p.allergens.includes(a)));
+      $("fields").hidden = false;
+      $("editfields").append($("fields"));
+      $("welcome").hidden = true;
+      $("account").hidden = $("workspace").hidden = false;
+      $("locationLabel").textContent = p.city + " / " + p.diet;
+      $("limit").textContent = "Budget ₹" + p.budget;
+      await refresh();
+    }
+    function say(msg, cls = "") {
+      let p = document.createElement("div");
+      p.className = "bubble " + cls;
+      p.textContent = msg;
+      $("feed").append(p);
+      $("feed").scrollTop = $("feed").scrollHeight;
+    }
+    async function refresh() {
+      let c = await api("view_cart", {});
+      $("cart").replaceChildren();
+      for (let i of c.items) {
+        let p = document.createElement("p");
+        p.textContent =
+          i.quantity + " × " + i.name + " · ₹" + i.price * i.quantity;
+        for (let delta of [-1, 1]) {
+          let b = document.createElement("button");
+          b.textContent = delta < 0 ? "−" : "+";
+          b.onclick = async () => {
+            if (busy) return;
+            try {
+              await api("add_to_cart", {
+                dish_id: i.id,
+                quantity: i.quantity + delta,
+                mode: "set",
+              });
+              ticket = "";
+              await refresh();
+            } catch (e) {
+              say(e.message);
+            }
+          };
+          p.append(b);
+        }
+        let info = document.createElement("small");
+        info.textContent =
+          i.restaurant +
+          " • Spice " +
+          i.spice_level +
+          "/5 • Listed allergens: " +
+          (i.allergens.join(", ") || "none");
+        p.append(document.createElement("br"), info);
+        $("cart").append(p);
+      }
+      let total = document.createElement("p");
+      total.textContent = c.total
+        ? "₹" + c.total + " total • " + c.eta + " min"
+        : "No dishes yet.";
+      $("cart").append(total);
+      $("preview").disabled = !c.total;
+      $("yes").hidden = !ticket;
+    }
+    async function watch(id) {
+      let stream = await api("events/" + id, undefined, "GET", true);
+      for await (let chunk of stream)
+        say(chunk.replace("data: ", "").trim().replaceAll("_", " "));
+    }
+    async function send(text) {
+      if (busy || !text.trim()) return;
+      busy = true;
+      say(text, "me");
+      $("text").value = "";
+      try {
+        let stream = await api(
+          "chat",
+          { text, confirmation_id: ticket, use_model: $("ai").checked },
+          "POST",
+          true,
+        );
+        ticket = "";
+        let buf = "";
+        for await (let chunk of stream) {
+          buf += chunk;
+          let lines = buf.split("\n");
+          buf = lines.pop();
+          for (let line of lines) {
+            let ev = JSON.parse(line);
+            if (ev.tool) {
+              let d = document.createElement("details"),
+                summary = document.createElement("summary");
+              summary.textContent = ev.tool.replaceAll("_", " ");
+              d.append(summary, JSON.stringify(ev.arguments));
+              $("feed").append(d);
+              continue;
+            }
+            let p = ev.preview;
+            ticket = p?.confirmation_id || "";
+            let reply =
+              (p
+                ? p.items.map((i) => i.quantity + " × " + i.name).join(", ") +
+                  " • ₹" +
+                  p.total +
+                  " • " +
+                  p.eta +
+                  " min\n"
+                : "") + ev.message;
+            say(reply);
+            if ($("speak").checked)
+              speechSynthesis.speak(new SpeechSynthesisUtterance(reply));
+            if (ev.order && ev.message.startsWith("Placed"))
+              watch(ev.order.order_id);
+          }
+        }
+        await refresh();
+      } catch (e) {
+        say(e.message);
+      } finally {
+        busy = false;
+      }
+    }
+    $("ask").onsubmit = (e) => {
+      e.preventDefault();
+      send($("text").value);
+    };
+    document
+      .querySelectorAll(".chips button")
+      .forEach((b) => (b.onclick = () => send(b.textContent)));
+    $("yes").onclick = () => send("yes");
+    $("preview").onclick = () => send("preview");
+    const Speech = window.SpeechRecognition || window.webkitSpeechRecognition;
+    $("mic").hidden = !Speech;
+    $("mic").onclick = () => {
+      let r = new Speech();
+      r.lang = "en-IN";
+      r.onresult = (e) => {
+        $("text").value = e.results[0][0].transcript;
+      };
+      r.onerror = () => say("Voice unavailable. Please type your order.");
+      r.start();
+    };
+    if (token) start().catch(() => $("logout").click());
+  </script>
+</html>

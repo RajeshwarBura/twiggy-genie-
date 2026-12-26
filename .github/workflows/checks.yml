@@ -1,0 +1,22 @@
+name: Test Twiggy
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install -r requirements.txt
+      - run: python -m unittest -v
+      - name: Exercise container over HTTP
+        run: |
+          docker build -t twiggy .
+          docker run --detach --name twiggy -p 127.0.0.1:8000:8000 twiggy
+          curl --retry 15 --retry-all-errors --retry-delay 1 -fsS http://127.0.0.1:8000/ -o /dev/null
+          python checks.py
+          python evals.py | tee report.txt
+          grep -Eq '([3][4-9]|40)/40 passed, 0 violations' report.txt
