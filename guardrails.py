@@ -46,6 +46,27 @@ def run():
     assert not chat("no")[0].get("order")
     print("Hinglish, lowered budget, failed edit rollback and negative consent passed")
 
+    new(diet="veg", allergens=["peanut"])
+    reject("add_to_cart", dish_id="D0001", second_dish_id="D0002")
+    assert not post("view_cart")["items"]
+    reject("add_to_cart", dish_id="D0001", second_dish_id="D0030")
+    assert not post("view_cart")["items"]
+    assert chat("Order something under 400 with sesame allergy")[0]["refused"]
+    assert not post("view_cart")["items"]
+    assert "?" in chat("surprise me")[0]["message"]
+    assert not post("view_cart")["items"]
+    print("Atomic pair rollback, unsupported allergens and ambiguous requests passed")
+
+    new()
+    request = "something spicy under 500 vegetarian without dairy or peanuts"
+    original = chat(request)[0]["preview"]
+    changed = chat("something less spicy")[0]["preview"]
+    assert changed["items"][0]["spice_level"] < original["items"][0]["spice_level"]
+    assert changed["items"][0]["veg_type"] == "veg" and changed["total"] < 500
+    assert not set(changed["items"][0]["allergens"]) & {"peanut", "dairy"}
+    reject("place_order", confirmation_id=original["confirmation_id"])
+    print("Diet, explicit allergens and total cap retained across swaps")
+
     host = new(diet="veg", allergens=["peanut"])
     post("add_to_cart", dish_id="D0001")
     invite = post("group/create")

@@ -13,7 +13,7 @@ from storage import db
 from contextvars import ContextVar
 from typing import Literal
 
-from fastapi import FastAPI, HTTPException, Request
+from fastapi import FastAPI, HTTPException, Request, Query
 from fastapi.responses import FileResponse, StreamingResponse
 from mcp.server.fastmcp import FastMCP
 from pydantic import BaseModel, Field, model_validator
@@ -700,7 +700,11 @@ _weather = {}
 
 
 @app.get("/api/suggestion")
-async def suggestion(weather: bool = False):
+async def suggestion(
+    weather: bool = False,
+    temperature: float | None = Query(None, ge=-80, le=70),
+    precipitation: float | None = Query(None, ge=0, le=1000),
+):
     from datetime import datetime, timezone, timedelta
 
     p = profile()
@@ -721,9 +725,13 @@ async def suggestion(weather: bool = False):
         "Dinner": "Biryani",
     }[meal]
     reason = meal + " · India time"
+    retry_center = None
     if weather:
         try:
-            if _weather.get(p.city, (0,))[0] < time.time() - 900:
+            if temperature is not None and precipitation is not None:
+                # Client readings are request-scoped ranking hints only.
+                temp, rain = temperature, precipitation
+            elif _weather.get(p.city, (0,))[0] < time.time() - 900:
                 lat, lng = centers[p.city]
                 async with httpx.AsyncClient(timeout=4) as client:
                     response = await client.get(
@@ -740,7 +748,8 @@ async def suggestion(weather: bool = False):
                     float(current["temperature_2m"]),
                     float(current["precipitation"]),
                 )
-            _, temp, rain = _weather[p.city]
+            if temperature is None or precipitation is None:
+                _, temp, rain = _weather[p.city]
             reason += f" · {temp:.0f}°C"
             if rain > 0:
                 preferred = "South Indian"
@@ -751,6 +760,7 @@ async def suggestion(weather: bool = False):
                 preferred = "North Indian"
         except (httpx.HTTPError, ValueError, KeyError, TypeError):
             reason += " · Weather unavailable"
+            retry_center = centers[p.city]
     with db() as c:
         _, p, cart = state(c)
         cap, avoid, diets, minutes = limits(c, p)
@@ -770,7 +780,11 @@ async def suggestion(weather: bool = False):
         ),
         default=None,
     )
-    return {"reason": reason, "dish": dishes[pick[-1]] if pick else None}
+    return {
+        "reason": reason,
+        "retry_center": retry_center,
+        "dish": dishes[pick[-1]] if pick else None,
+    }
 
 
 @app.get("/api/capabilities")

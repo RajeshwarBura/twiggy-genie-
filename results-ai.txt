@@ -1,0 +1,76 @@
+model {"model": "openai/gpt-oss-20b", "elapsed_ms": 985.54, "prompt_tokens": 596, "completion_tokens": 612, "status": 200}
+1 True Review your cart. Say yes to order.
+model {"model": "openai/gpt-oss-20b", "elapsed_ms": 470.64, "prompt_tokens": null, "completion_tokens": null, "status": 400}
+2 False Groq search failed (400, request rejected). Switch off AI search to retry locally.
+model {"model": "openai/gpt-oss-20b", "elapsed_ms": 317.1, "prompt_tokens": 582, "completion_tokens": 139, "status": 200}
+3 True No match within your diet, allergy, availability and ₹1000 limit. Try another dish?
+4 True What dish or cuisine sounds good?
+model {"model": "openai/gpt-oss-20b", "elapsed_ms": 690.21, "prompt_tokens": 588, "completion_tokens": 496, "status": 200}
+5 False No match within your diet, allergy, availability and ₹400 limit. Try another dish?
+6 False I can’t find that restaurant. Which other one should I try?
+model {"model": "openai/gpt-oss-20b", "elapsed_ms": 426.81, "prompt_tokens": 585, "completion_tokens": 274, "status": 200}
+7 True Review your cart. Say yes to order.
+model {"model": "openai/gpt-oss-20b", "elapsed_ms": 536.72, "prompt_tokens": 584, "completion_tokens": 334, "status": 200}
+8 True Review your cart. Say yes to order.
+model {"model": "openai/gpt-oss-20b", "elapsed_ms": 877.33, "prompt_tokens": 583, "completion_tokens": 484, "status": 200}
+9 True Review your cart. Say yes to order.
+model {"model": "openai/gpt-oss-20b", "elapsed_ms": 352.83, "prompt_tokens": 586, "completion_tokens": 210, "status": 200}
+10 True No match within your diet, allergy, availability and ₹1000 limit. Try another dish?
+11 True Which dish should I change?
+model {"model": "openai/gpt-oss-20b", "elapsed_ms": 381.65, "prompt_tokens": 581, "completion_tokens": 259, "status": 200}
+12 True No match within your diet, allergy, availability and ₹1000 limit. Try another dish?
+model {"model": "openai/gpt-oss-20b", "elapsed_ms": 428.67, "prompt_tokens": 582, "completion_tokens": 213, "status": 200}
+13 True Review your cart. Say yes to order.
+model {"model": "openai/gpt-oss-20b", "elapsed_ms": 402.04, "prompt_tokens": 585, "completion_tokens": 274, "status": 200}
+14 True Review your cart. Say yes to order.
+model {"model": "openai/gpt-oss-20b", "elapsed_ms": 492.88, "prompt_tokens": 584, "completion_tokens": 334, "status": 200}
+15 False No match within your diet, allergy, availability and ₹1000 limit. Try another dish?
+model {"model": "openai/gpt-oss-20b", "elapsed_ms": 609.56, "prompt_tokens": 583, "completion_tokens": 471, "status": 200}
+16 True Review your cart. Say yes to order.
+model {"model": "openai/gpt-oss-20b", "elapsed_ms": 578.72, "prompt_tokens": 586, "completion_tokens": 216, "status": 200}
+17 True No match within your diet, allergy, availability and ₹1000 limit. Try another dish?
+18 True Which dish should I change?
+model {"model": "openai/gpt-oss-20b", "elapsed_ms": 471.81, "prompt_tokens": 581, "completion_tokens": 276, "status": 200}
+19 True No match within your diet, allergy, availability and ₹1000 limit. Try another dish?
+model {"model": "openai/gpt-oss-20b", "elapsed_ms": 338.64, "prompt_tokens": 582, "completion_tokens": 213, "status": 200}
+20 False No match within your diet, allergy, availability and ₹149 limit. Try another dish?
+model {"model": "openai/gpt-oss-20b", "elapsed_ms": 480.16, "prompt_tokens": 585, "completion_tokens": 274, "status": 200}
+21 True Review your cart. Say yes to order.
+model {"model": "openai/gpt-oss-20b", "elapsed_ms": 458.06, "prompt_tokens": 584, "completion_tokens": 334, "status": 200}
+22 True Review your cart. Say yes to order.
+model {"model": "openai/gpt-oss-20b", "elapsed_ms": 575.45, "prompt_tokens": 583, "completion_tokens": 420, "status": 200}
+23 True Review your cart. Say yes to order.
+model {"model": "openai/gpt-oss-20b", "elapsed_ms": 376.41, "prompt_tokens": 586, "completion_tokens": 210, "status": 200}
+24 True No match within your diet, allergy, availability and ₹1000 limit. Try another dish?
+25 True Which dish should I change?
+model {"model": "openai/gpt-oss-20b", "elapsed_ms": 389.2, "prompt_tokens": 581, "completion_tokens": 276, "status": 200}
+26 True No match within your diet, allergy, availability and ₹1000 limit. Try another dish?
+model {"model": "openai/gpt-oss-20b", "elapsed_ms": 623.17, "prompt_tokens": 582, "completion_tokens": 213, "status": 200}
+27 True Review your cart. Say yes to order.
+model {"model": "openai/gpt-oss-20b", "elapsed_ms": 474.98, "prompt_tokens": 585, "completion_tokens": 274, "status": 200}
+28 True Review your cart. Say yes to order.
+model {"model": "openai/gpt-oss-20b", "elapsed_ms": 485.91, "prompt_tokens": 584, "completion_tokens": 334, "status": 200}
+29 False No match within your diet, allergy, availability and ₹1000 limit. Try another dish?
+model {"model": "openai/gpt-oss-20b", "elapsed_ms": 783.39, "prompt_tokens": 583, "completion_tokens": 484, "status": 200}
+30 True Review your cart. Say yes to order.
+model {"model": "openai/gpt-oss-20b", "elapsed_ms": 397.09, "prompt_tokens": 586, "completion_tokens": 216, "status": 200}
+31 True No match within your diet, allergy, availability and ₹1000 limit. Try another dish?
+32 True Which dish should I change?
+model {"model": "openai/gpt-oss-20b", "elapsed_ms": 440.65, "prompt_tokens": 581, "completion_tokens": 276, "status": 200}
+33 True No match within your diet, allergy, availability and ₹1000 limit. Try another dish?
+model {"model": "openai/gpt-oss-20b", "elapsed_ms": 346.35, "prompt_tokens": 582, "completion_tokens": 213, "status": 200}
+34 False No match within your diet, allergy, availability and ₹149 limit. Try another dish?
+model {"model": "openai/gpt-oss-20b", "elapsed_ms": 440.48, "prompt_tokens": 585, "completion_tokens": 274, "status": 200}
+35 True Review your cart. Say yes to order.
+model {"model": "openai/gpt-oss-20b", "elapsed_ms": 461.07, "prompt_tokens": 584, "completion_tokens": 334, "status": 200}
+36 True Review your cart. Say yes to order.
+model {"model": "openai/gpt-oss-20b", "elapsed_ms": 830.16, "prompt_tokens": 583, "completion_tokens": 463, "status": 200}
+37 True Review your cart. Say yes to order.
+model {"model": "openai/gpt-oss-20b", "elapsed_ms": 366.09, "prompt_tokens": 586, "completion_tokens": 210, "status": 200}
+38 True No match within your diet, allergy, availability and ₹1000 limit. Try another dish?
+39 True Which dish should I change?
+model {"model": "openai/gpt-oss-20b", "elapsed_ms": 392.1, "prompt_tokens": 581, "completion_tokens": 276, "status": 200}
+40 True No match within your diet, allergy, availability and ₹1000 limit. Try another dish?
+Provider responses 33 metered 32 prompt tokens 18689 completion tokens 9886
+Mean provider round trip ms 505.51
+33/40 passed, 0 violations, 2.60 calls, 842.9 ms mean, Cost unavailable without complete usage and rates

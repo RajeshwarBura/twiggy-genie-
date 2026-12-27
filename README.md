@@ -30,7 +30,7 @@ Try a Bengaluru vegetarian profile, ₹1000 budget, “spicy dinner”, “make 
 - With a fresh Bengaluru cart, try “Get me two different vegetarian dishes under 500 in total, preferably less spicy, without dairy or peanuts.” The pair selector considers two distinct dishes from one restaurant. It prefers mild options and commits both in one cart mutation. Try “actually under 490” to tighten the cap. Clear the cart to start a new set of restrictions. If an edit fails, the previous cart remains unchanged.
 - Try “mujhe teekha dinner 500 ke andar bina moongfali”, “do kar do”, “haan ji” or “order kahan hai”. The local parser supports selected Hinglish phrases. Pair requests and edits use local rules even with AI search enabled. Complex multi-course requests may require separate turns.
 - To start a group, add an item, open **Group order** and choose **Create invite**. Share the generated URL privately. Friends sign in with the same city and can add compatible items to the host’s chosen restaurant. Links expire after 30 minutes. The host can rotate or close the link and must review the final cart. Guests cannot place or cancel the host's order. Anyone signed in with a link can contribute until it closes. This is a shared cart, with no split payment.
-- Suggestions use India time. **Use city weather** requests the city centre forecast from [Open-Meteo](https://open-meteo.com/) for this non-commercial demo. No address or individual coordinates are sent. Weather is cached for 15 minutes with a time-only fallback. Suggestions must pass cart checks before addition.
+- Suggestions use India time. **Use city weather** requests the city centre forecast from [Open-Meteo](https://open-meteo.com/) for this non-commercial demo. No address or individual coordinates are sent. The server caches weather for 15 minutes. If it cannot reach the forecast service, your browser retries using city-centre coordinates. Open-Meteo then sees your IP. If both fail, a time-only suggestion remains available. Suggestions must pass cart checks before addition.
 
 ## Optional AI search
 
@@ -86,6 +86,15 @@ URL=https://twiggy-genie-uzb4.onrender.com EVAL_AI=1 EVAL_DELAY=3 python evals.p
 ```
 
 The report separates total chat latency from provider round-trip time, counts MCP calls and logs provider-reported prompt and completion tokens. Local decisions can bypass Groq. Only the final provider response is metered when a request falls back to another model. For a price estimate, set USD_PER_MILLION to a JSON object mapping each model name to its current [input, output] USD rates per million tokens. Without rates or complete usage, cost is reported as unavailable. Provider invoices are authoritative.
+
+
+#### Live hybrid benchmark · Render build b1c4fac
+
+[Per-case results](results-ai.txt) include all 40 supplied rows using EVAL_AI=1 and a six-second pause between cases. 33/40 passed with 0 measured constraint violations, 2.60 mean tool calls and 842.9 ms mean chat latency. Groq returned HTTP 400 for case 2. The other six misses match the offline table. Missed case IDs were 2, 5, 6, 15, 20, 29, 34. Task latency covers the chat request including the tool trace and streamed reply. The deliberate pause and setup are excluded.
+
+The hybrid agent returned model metadata on 33 turns. The other 7 used local logic. Mean provider round trip was 505.5 ms including any fallback. The last provider model was openai/gpt-oss-20b. 32 responses supplied usage totalling 18,689 prompt tokens and 9,886 completion tokens. At illustrative rates of $0.075 per million input tokens and $0.30 per million output tokens, the metered responses would cost approximately USD 0.004367. This is an estimate for measured tokens only. Failed requests and earlier fallback attempts have incomplete usage, so actual billed cost is unknown.
+
+The earlier hosted version a54b11b passed 19/40 in a faster run with seven rate-limit failures. I observed generic meal labels being treated as literal dish names and unrequested cuisine or time filters. The new version filters out generic labels and grounds those constraints in the request. Pacing and model responses also changed between runs, so the score difference cannot be attributed solely to code.
 
 ## Persistent storage
 
