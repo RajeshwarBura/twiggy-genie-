@@ -2,6 +2,14 @@
 
 A simulated food ordering service for six Indian cities. The included dataset has 120 restaurants and 3,000 dishes. No real charges or dispatches occur.
 
+## Try the live demo
+
+[Open Twiggy Genie](https://twiggy-genie-uzb4.onrender.com/) and create a test account. Try Bengaluru, vegetarian, peanut allergy and a ₹500 budget. Ask for “spicy dinner under ₹300” and check the cart before approving. Enable AI search to use Groq. The free service can take a minute to wake up and may lose accounts on restart.
+
+The [MCP endpoint](https://twiggy-genie-uzb4.onrender.com/mcp) requires a bearer token. Opening it directly in a browser can return “Invalid or expired token”. Use the homepage for the web demo.
+
+[Live verification results](https://github.com/RajeshwarBura/twiggy-genie-/actions/runs/52098684724) cover the homepage, MCP checkout and a Groq-assisted preview. To repeat the checks, open Actions → Verify live Twiggy deployment → Run workflow. This creates disposable demo accounts and uses Groq quota.
+
 ## Run locally
 
 From this directory with Python 3.12, run
@@ -21,7 +29,7 @@ Try a Bengaluru vegetarian profile, ₹1000 budget, “spicy dinner”, “make 
 
 Set GROQ_API_KEY in the server secret manager before starting the process. Override GROQ_MODEL if your account uses another function-calling model. The integration targets the Groq OpenAI-compatible chat endpoint. The signed-in UI shows an opt-in AI search checkbox only when the key is configured. Enabling it sends the request text and cart item names and counts to Groq. Keep sensitive details out of messages. Apply provider spending limits and ingress quotas before exposing a key publicly.
 
-Try “Could you find a couple of dosas for less than nine hundred rupees?” Inspect the search arguments and total before approving. With the checkbox off, use “2 dosa under 900”. The model can only propose a search. Rejected proposals trigger clarification or a local retry prompt. The test suite mocks Groq responses, including an attempt to place an order. No live provider call was verified. The evaluation script uses offline mode even when a key is present.
+Try “Could you find a couple of dosas for less than nine hundred rupees?” Inspect the search arguments and total before approving. With the checkbox off, use “2 dosa under 900”. The model can only propose a search. Rejected proposals trigger clarification or a local retry prompt. The test suite mocks Groq responses, including an attempt to place an order. A separate live Groq request returned a vegetarian dosa preview below the requested budget without placing an order. The evaluation script uses offline mode even when a key is present.
 
 ## Connect an MCP client
 
@@ -31,7 +39,7 @@ Request a fresh isolated profile with
 curl -s http://127.0.0.1:8000/api/eval/token -H 'Content-Type: application/json' -d '{"diet":"veg","allergens":["peanut"],"city":"Bengaluru","budget":500}'
 ```
 
-Use the returned token in the Authorization header as Bearer TOKEN. It expires after 24 hours. In MCP Inspector choose Streamable HTTP and http://127.0.0.1:8000/mcp, set the header, connect and list tools. Replace the origin with your HTTPS host for remote use. The official Python SDK client in checks.py was tested locally. MCP Inspector CLI also listed all eight tools and called view_cart over local Streamable HTTP. Hosted clients remain unverified.
+Use the returned token in the Authorization header as Bearer TOKEN. It expires after 24 hours. In MCP Inspector choose Streamable HTTP and http://127.0.0.1:8000/mcp, set the header, connect and list tools. Replace the origin with your HTTPS host for remote use. The official Python SDK client in checks.py exercised all eight tools locally and on Render. MCP Inspector CLI also listed all eight tools and called view_cart over local Streamable HTTP. Claude Desktop and other third-party assistant interfaces have not been tested.
 
 1. Use search_restaurants with cuisine, veg, min_rating, max_price, max_eta, query, diet, exclude_allergens or spice bounds. Results include matching dishes. Use get_menu with restaurant_id for eligible dishes.
 2. Use add_to_cart with dish_id and quantity. Set mode to set for absolute quantities, including zero to remove. Use replace with replace_id to swap. Supply any stricter max_total, max_eta, diet and exclude_allergens on the mutation so edits retain them. Check view_cart.
@@ -65,7 +73,7 @@ Local Docker run in results.txt — **34/40** rows passed, **0** measured diet, 
 
 The app uses a deterministic English intent parser, a few Hinglish phrases such as “teekha” and “haan”, optional browser speech input and read-aloud, streamed tool events and a final reply, and SSE order updates. Browser speech support varies and may send audio to the browser vendor. Offline mode is the default. Groq search is optional. Unsupported wording, compound requests and conversational follow-ups can be missed. Store safety-critical restrictions in the profile. Catalogue labels cannot establish cross-contact safety.
 
-Build with `docker build -t twiggy .` and run with `docker run -p 8000:8000 -v twiggy-data:/data twiggy`. For hosting, deploy the Dockerfile as one always-on service, mount a persistent writable volume at /data for user genie, expose the provider's PORT through HTTPS and disable proxy buffering for streams. Rate-limit signup, login and eval token creation at ingress. Test the public origin with checks.py and an incognito browser before sharing. The Docker image passed local integration checks and evaluations. The build used the workspace CA bundle as a temporary BuildKit secret named build_ca. Public hosting remains unverified. 
+Build with `docker build -t twiggy .` and run with `docker run -p 8000:8000 -v twiggy-data:/data twiggy`. For hosting, deploy the Dockerfile as one always-on service, mount a persistent writable volume at /data for user genie, expose the provider's PORT through HTTPS and disable proxy buffering for streams. Rate-limit signup, login and eval token creation at ingress. Test the public origin with checks.py and an incognito browser before sharing. The Docker image passed local integration checks and evaluations. The build used the workspace CA bundle as a temporary BuildKit secret named build_ca. On Render, signup, login, logout, cart previews, simulated placement and cancellation passed live checks. These results describe the tested deployment and do not guarantee uptime.
 
 ## Render setup
 
@@ -75,7 +83,7 @@ GitHub Actions is configured to test every push and pull request. See WALKTHROUG
 
 ## AI usage log
 
-Codex inspected the supplied brief and dataset, generated the backend, chat interface, checks and documentation, ran local evaluations and debugged SDK integration. Review the implementation and rerun the checks before making any authorship or understanding declaration.
+Codex inspected the supplied brief and dataset, generated the backend, chat interface, checks and documentation, ran local evaluations, debugged SDK integration and tested the live deployment. Review the implementation and rerun the checks before making any authorship or understanding declaration.
 
 ### Verify the deployed service
 
