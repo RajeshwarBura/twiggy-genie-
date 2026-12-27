@@ -38,4 +38,4 @@
 38 True No match within your diet, allergy, availability and ₹1000 limit. Try another dish?
 39 True Which dish should I change?
 40 True No match within your diet, allergy, availability and ₹1000 limit. Try another dish?
-34/40 passed, 0 violations, 2.67 calls, 25.2 ms mean, $0 model cost
+34/40 passed, 0 violations, 2.67 calls, 104.8 ms mean, $0 model cost

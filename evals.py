@@ -5,7 +5,8 @@ import time
 
 import httpx
 
-client = httpx.Client(base_url=os.getenv("URL", "http://127.0.0.1:8000"))
+AI = os.getenv("EVAL_AI") == "1"
+client = httpx.Client(timeout=100, base_url=os.getenv("URL", "http://127.0.0.1:8000"))
 
 
 def post(path, **kw):
@@ -20,21 +21,25 @@ def chat(text, confirmation_id=""):
     events = [
         json.loads(x)
         for x in client.post(
-            "/api/chat", json=dict(text=text, confirmation_id=confirmation_id)
+            "/api/chat",
+            json=dict(text=text, confirmation_id=confirmation_id, use_model=AI),
         )
         .raise_for_status()
         .iter_lines()
     ]
-    return events[-1], len(events) - 1
+    return events[-1], sum("tool" in e for e in events)
 
 
 if __name__ == "__main__":
+    usage = []
     times = []
     calls = []
     passed = violations = 0
     cases = json.load(open("data/intents.json"))
     restaurants = {r["id"]: r for r in json.load(open("data/restaurants.json"))}
     for case in cases:
+        if AI and times:
+            time.sleep(float(os.getenv("EVAL_DELAY", "3")))
         p = case["profile"]
         e = case["expect"]
         session(p)
@@ -42,6 +47,9 @@ if __name__ == "__main__":
         out, n = chat(case["text"])
         times.append(1000 * (time.perf_counter() - start))
         calls.append(n)
+        if out.get("usage"):
+            usage.append(out["usage"])
+            print("model", json.dumps(usage[-1]))
         c = post("view_cart")
         items = c["items"]
         bad = c["total"] > min(p.get("budget", 1000), e.get("max_total", 10000)) or any(
@@ -90,6 +98,45 @@ if __name__ == "__main__":
         )
         passed += success
         print(case["id"], success, out["message"])
+    cost = "$0 model cost"
+    if AI:
+        rates = json.loads(os.getenv("USD_PER_MILLION", "{}"))
+        measured = [
+            u
+            for u in usage
+            if u["prompt_tokens"] is not None and u["completion_tokens"] is not None
+        ]
+        print(
+            "Provider responses",
+            len(usage),
+            "metered",
+            len(measured),
+            "prompt tokens",
+            sum(u["prompt_tokens"] for u in measured),
+            "completion tokens",
+            sum(u["completion_tokens"] for u in measured),
+        )
+        print(
+            "Mean provider round trip ms",
+            round(statistics.mean(u["elapsed_ms"] for u in usage), 2)
+            if usage
+            else "unavailable",
+        )
+        cost = "Cost unavailable without complete usage and rates"
+        if (
+            measured
+            and len(measured) == len(usage)
+            and all(u["model"] in rates for u in measured)
+        ):
+            amount = (
+                sum(
+                    u["prompt_tokens"] * rates[u["model"]][0]
+                    + u["completion_tokens"] * rates[u["model"]][1]
+                    for u in measured
+                )
+                / 1000000
+            )
+            cost = f"estimated USD {amount:.6f} at configured rates"
     print(
-        f"{passed}/{len(cases)} passed, {violations} violations, {statistics.mean(calls):.2f} calls, {statistics.mean(times):.1f} ms mean, $0 model cost"
+        f"{passed}/{len(cases)} passed, {violations} violations, {statistics.mean(calls):.2f} calls, {statistics.mean(times):.1f} ms mean, {cost}"
     )

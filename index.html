@@ -272,8 +272,16 @@
           <button>Spicy under ₹300</button><button>Vegetarian dinner</button
           ><button>My usual</button><button>Track</button>
         </div>
+        <p id="suggestion"></p>
+        <button id="weather">Use city weather</button>
+        <small
+          >Forecast by <a href="https://open-meteo.com/">Open-Meteo</a></small
+        >
         <div id="feed" aria-live="polite"></div>
-        <label id="aiToggle" hidden><input id="ai" type="checkbox" style="width:auto"> AI search · sends your request and cart item names and quantities to Groq</label>
+        <label id="aiToggle" hidden
+          ><input id="ai" type="checkbox" style="width: auto" /> AI search ·
+          sends your request and cart item names and quantities to Groq</label
+        >
         <form id="ask" class="row">
           <input
             id="text"
@@ -294,6 +302,18 @@
           <small id="limit"></small>
         </div>
         <div id="cart"></div>
+        <details class="group">
+          <summary>Group order</summary>
+          <p>
+            Choose a restaurant by adding a dish first. Friends with the link
+            can add items for 30 minutes. Only you can approve the order.
+          </p>
+          <button id="share">Create invite</button>
+          <button id="endShare">Close invite</button>
+          <input id="link" hidden readonly aria-label="Copy invitation link" />
+          <div id="guest"></div>
+        </details>
+
         <button id="preview">Review order</button>
         <button id="yes" class="primary" hidden>Yes, order</button>
         <p><small>Simulated delivery • No real charges</small></p>
@@ -412,6 +432,113 @@
         alert(e.message);
       }
     };
+    const invite = new URLSearchParams(location.hash.slice(1)).get("join");
+    let pollGroup;
+    async function joinGroup() {
+      if (!invite) return;
+      document.querySelector(".group").open = true;
+      try {
+        const data = await api("group/menu", { token: invite });
+        const target = $("guest");
+        target.replaceChildren();
+        const title = document.createElement("p");
+        title.textContent =
+          data.restaurant +
+          " · " +
+          (data.choices.length
+            ? "Add to your friend's cart"
+            : "No eligible items left");
+        target.append(title);
+        for (const dish of data.choices) {
+          const b = document.createElement("button");
+          b.textContent =
+            "+ " +
+            dish.name +
+            " ₹" +
+            dish.price +
+            " · " +
+            (dish.allergens.join(", ") || "No listed allergens");
+          b.onclick = async () => {
+            b.disabled = true;
+            try {
+              await api("group/add", { token: invite, dish_id: dish.id });
+              say("Added " + dish.name + " to the host’s cart.");
+              await joinGroup();
+            } catch (e) {
+              say(e.message);
+            }
+          };
+          target.append(b);
+        }
+      } catch (e) {
+        $("guest").textContent = e.message;
+      }
+    }
+    $("share").onclick = async () => {
+      try {
+        const data = await api("group/create", {});
+        ticket = "";
+        $("yes").hidden = true;
+        $("link").hidden = false;
+        $("link").value = location.origin + "/#join=" + data.token;
+        $("link").select();
+        try {
+          await navigator.clipboard.writeText($("link").value);
+          say("Invite copied. Share it with your group.");
+        } catch {
+          say("Copy the selected invite link.");
+        }
+        clearInterval(pollGroup);
+        pollGroup = setInterval(() => {
+          if (!busy && !document.hidden)
+            refresh().catch(() => clearInterval(pollGroup));
+        }, 6000);
+      } catch (e) {
+        say(e.message);
+      }
+    };
+    $("endShare").onclick = async () => {
+      try {
+        await api("group/close", {});
+        clearInterval(pollGroup);
+        $("link").hidden = true;
+        say("Invite closed.");
+      } catch (e) {
+        say(e.message);
+      }
+    };
+    async function suggest(weather) {
+      const target = $("suggestion");
+      target.textContent = "Checking the menu…";
+      try {
+        const { reason, dish } = await api("suggestion?weather=" + weather);
+        target.textContent = reason + " · ";
+        if (!dish) {
+          target.textContent += "No eligible suggestion";
+          return;
+        }
+        let b = document.createElement("button");
+        b.textContent = "+ " + dish.name + " ₹" + dish.price;
+        b.onclick = async () => {
+          b.disabled = true;
+          try {
+            await api("add_to_cart", { dish_id: dish.id });
+            ticket = "";
+            await refresh();
+            await send("preview");
+          } catch (e) {
+            say(e.message);
+          } finally {
+            b.disabled = false;
+          }
+        };
+        target.append(b);
+      } catch (e) {
+        target.textContent = e.message;
+      }
+    }
+    $("weather").onclick = () => suggest(true);
+
     async function start() {
       $("aiToggle").hidden = !(await api("capabilities")).groq;
       let p = await api("profile");
@@ -424,6 +551,8 @@
       $("locationLabel").textContent = p.city + " / " + p.diet;
       $("limit").textContent = "Budget ₹" + p.budget;
       await refresh();
+      joinGroup();
+      suggest(false);
     }
     function say(msg, cls = "") {
       let p = document.createElement("div");
@@ -431,9 +560,13 @@
       p.textContent = msg;
       $("feed").append(p);
       $("feed").scrollTop = $("feed").scrollHeight;
+      return p;
     }
+    let lastItems;
     async function refresh() {
       let c = await api("view_cart", {});
+      if (ticket && JSON.stringify(c.items) !== lastItems) ticket = "";
+      lastItems = JSON.stringify(c.items);
       $("cart").replaceChildren();
       for (let i of c.items) {
         let p = document.createElement("p");
@@ -494,13 +627,20 @@
           true,
         );
         ticket = "";
-        let buf = "";
+        let buf = "",
+          partial;
         for await (let chunk of stream) {
           buf += chunk;
           let lines = buf.split("\n");
           buf = lines.pop();
           for (let line of lines) {
             let ev = JSON.parse(line);
+            if (ev.delta) {
+              if (!partial) partial = say("");
+              partial.textContent += ev.delta;
+              $("feed").scrollTop = $("feed").scrollHeight;
+              continue;
+            }
             if (ev.tool) {
               let d = document.createElement("details"),
                 summary = document.createElement("summary");
@@ -511,6 +651,7 @@
             }
             let p = ev.preview;
             ticket = p?.confirmation_id || "";
+            if (p) lastItems = JSON.stringify(p.items);
             let reply =
               (p
                 ? p.items.map((i) => i.quantity + " × " + i.name).join(", ") +
@@ -520,7 +661,8 @@
                   p.eta +
                   " min\n"
                 : "") + ev.message;
-            say(reply);
+            if (partial) partial.textContent = reply;
+            else say(reply);
             if ($("speak").checked)
               speechSynthesis.speak(new SpeechSynthesisUtterance(reply));
             if (ev.order && ev.message.startsWith("Placed"))

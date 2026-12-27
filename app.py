@@ -1,4 +1,5 @@
 import planner
+from contextlib import contextmanager
 import httpx
 import hashlib
 import json
@@ -6,9 +7,9 @@ import math
 import os
 import re
 import secrets
-import sqlite3
+import ordering
 import time
-from contextlib import contextmanager
+from storage import db
 from contextvars import ContextVar
 from typing import Literal
 
@@ -131,24 +132,13 @@ class Menu(BaseModel):
 uid = ContextVar("uid")
 
 
-@contextmanager
-def db():
-    c = sqlite3.connect(os.getenv("DB", "twiggy.db"), timeout=10)
-    c.row_factory = sqlite3.Row
-    try:
-        with c:
-            c.execute("BEGIN IMMEDIATE")
-            yield c
-    finally:
-        c.close()
-
-
 with db() as c:
     c.executescript("""
 CREATE TABLE IF NOT EXISTS users(id INTEGER PRIMARY KEY,name TEXT UNIQUE,password TEXT,profile TEXT,cart TEXT DEFAULT '{}',ticket TEXT,expiry REAL,stage INTEGER DEFAULT 0);
 CREATE TABLE IF NOT EXISTS sessions(hash TEXT PRIMARY KEY,user INTEGER REFERENCES users,expiry REAL);
 CREATE TABLE IF NOT EXISTS orders(id TEXT PRIMARY KEY,user INTEGER REFERENCES users,created REAL,snapshot TEXT,cancelled INTEGER DEFAULT 0);
 CREATE TABLE IF NOT EXISTS limits(user INTEGER PRIMARY KEY,cap INTEGER,avoid TEXT,diets TEXT,minutes INTEGER);
+CREATE TABLE IF NOT EXISTS invites(owner INTEGER PRIMARY KEY,token TEXT UNIQUE,expires REAL);
 CREATE INDEX IF NOT EXISTS history ON orders(user,created);
 """)
 
@@ -205,7 +195,7 @@ async def auth(request: Request, call_next):
                 401,
                 headers={"WWW-Authenticate": "Bearer"},
             )
-        uid.set(x[0])
+        uid.set(x["user"])
     return await call_next(request)
 
 
@@ -220,8 +210,9 @@ def fresh(profile: Profile):
         return issue(
             c,
             c.execute(
-                "insert into users(profile) values(?)", (profile.model_dump_json(),)
-            ).lastrowid,
+                "insert into users(profile) values(?) returning id",
+                (profile.model_dump_json(),),
+            ).fetchone()["id"],
         )
 
 
@@ -230,16 +221,13 @@ def signup(data: Signup):
     salt = secrets.token_hex(16)
     hashed = salt + ":" + password(data.password, salt)
     with db() as c:
-        try:
-            return issue(
-                c,
-                c.execute(
-                    "insert into users(name,password,profile) values(?,?,?)",
-                    (data.username.lower(), hashed, data.profile.model_dump_json()),
-                ).lastrowid,
-            )
-        except sqlite3.IntegrityError:
+        row = c.execute(
+            "insert into users(name,password,profile) values(?,?,?) on conflict(name) do nothing returning id",
+            (data.username.lower(), hashed, data.profile.model_dump_json()),
+        ).fetchone()
+        if row is None:
             raise HTTPException(409, "Name taken")
+        return issue(c, row["id"])
 
 
 @app.post("/api/login")
@@ -310,6 +298,7 @@ def limits(c, p):
 
 
 def clear_limits(c):
+    c.execute("delete from invites where owner=?", (uid.get(),))
     c.execute("delete from limits where user=?", (uid.get(),))
 
 
@@ -329,7 +318,7 @@ def enforce(c, p, result, cap=None, avoid=None, diet="nonveg", minutes=None):
         )
     if result.items:
         c.execute(
-            "insert or replace into limits values(?,?,?,?,?)",
+            "insert into limits values(?,?,?,?,?) on conflict(user) do update set cap=excluded.cap,avoid=excluded.avoid,diets=excluded.diets,minutes=excluded.minutes",
             (uid.get(), budget, json.dumps(allergies), json.dumps(diets), eta_limit),
         )
     else:
@@ -441,12 +430,13 @@ def add_to_cart(
     quantity: int = 1,
     mode: Literal["add", "set", "replace"] = "add",
     replace_id: str | None = None,
+    second_dish_id: str | None = None,
     max_total: int | None = None,
     exclude_allergens: list[Allergy] | None = None,
     diet: Diet = "nonveg",
     max_eta: int | None = None,
 ) -> Cart:
-    """Add units, set absolute quantity (zero removes), or atomically replace replace_id. Pass requested max_total, diet, exclusions and ETA here to retain them until cart clears."""
+    """Add units, set absolute quantity (zero removes), or atomically replace replace_id. Optional second_dish_id adds one more dish atomically. Pass requested max_total, diet, exclusions and ETA here to retain them until cart clears."""
     with db() as c:
         _, p, cart = state(c)
         if mode == "replace":
@@ -457,9 +447,21 @@ def add_to_cart(
         else:
             check(quantity > 0, "Positive quantity required")
             cart[dish_id] = quantity + (0 if mode == "set" else cart.get(dish_id, 0))
+        if second_dish_id is not None:
+            check(
+                mode == "add" and second_dish_id != dish_id,
+                "Choose two different dishes",
+            )
+            cart[second_dish_id] = cart.get(second_dish_id, 0) + 1
         result = enforce(
             c, p, quote(p, cart), max_total, exclude_allergens, diet, max_eta
         )
+        if (
+            mode == "replace"
+            and replace_id
+            and dishes[replace_id]["restaurant_id"] != dishes[dish_id]["restaurant_id"]
+        ):
+            c.execute("delete from invites where owner=?", (uid.get(),))
         c.execute(
             "update users set cart=?,ticket=NULL,stage=0 where id=?",
             (json.dumps(cart), uid.get()),
@@ -527,7 +529,7 @@ def place_order(confirmation_id: str) -> Placement:
 
 def read_order(c, key):
     x = c.execute(
-        "select * from orders where user=? and (? is null or id=?) order by created desc limit 1",
+        "select * from orders where user=? and (cast(? as text) is null or id=?) order by created desc limit 1",
         (uid.get(), key, key),
     ).fetchone()
     check(x, "Order unavailable")
@@ -588,9 +590,196 @@ for fn in [
     register(fn)
 
 
+class Invite(BaseModel):
+    token: str = Field(min_length=30, max_length=80)
+
+
+class Contribution(Invite):
+    dish_id: str
+    quantity: int = Field(1, ge=1, le=10)
+
+
+@app.post("/api/group/create")
+def create_group():
+    """A capability to append from the current restaurant for 30 minutes."""
+    with db() as c:
+        _, p, cart = state(c)
+        if not cart:
+            raise HTTPException(400, "Add a dish first to choose a restaurant.")
+        key = secrets.token_urlsafe(32)
+        c.execute(
+            "insert into invites values(?,?,?) on conflict(owner) do update set token=excluded.token, expires=excluded.expires",
+            (uid.get(), digest(key), time.time() + 1800),
+        )
+        c.execute("update users set ticket=NULL where id=?", (uid.get(),))
+        return {"token": key}
+
+
+@app.post("/api/group/close")
+def close_group():
+    with db() as c:
+        c.execute("delete from invites where owner=?", (uid.get(),))
+    return {"closed": True}
+
+
+@contextmanager
+def shared(c, data):
+    row = c.execute(
+        "select owner from invites where token=? and expires>?",
+        (digest(data.token), time.time()),
+    ).fetchone()
+    if not row:
+        raise HTTPException(404, "Invite expired or closed.")
+    _, guest, _ = state(c)
+    identity = uid.set(row["owner"])
+    try:
+        _, host, cart = state(c)
+        if guest.city != host.city or not cart:
+            raise HTTPException(400, "Choose the same delivery city as the host.")
+        yield guest, host, cart
+    finally:
+        uid.reset(identity)
+
+
+def valid_contribution(c, guest, host, cart, k, q):
+    d = dishes.get(k)
+    check(
+        d
+        and allowed(d, guest.diet)
+        and not set(guest.allergens).intersection(d["allergens"]),
+        "Guest restriction",
+    )
+    check(d["price"] * q <= guest.budget, "Guest budget")
+    cap, bans, diets, minutes = limits(c, host)
+    proposed = dict(cart)
+    proposed[k] = proposed.get(k, 0) + q
+    result = quote(host, proposed)
+    check(
+        result.total <= cap
+        and result.eta <= minutes
+        and not set(bans).intersection(d["allergens"])
+        and all(allowed(d, t) for t in diets),
+        "Cart restrictions",
+    )
+    return proposed
+
+
+@app.post("/api/group/menu")
+def shared_menu(data: Invite):
+    with db() as c, shared(c, data) as (guest, host, cart):
+        rid = dishes[next(iter(cart))]["restaurant_id"]
+        choices = []
+        for k, d in dishes.items():
+            if d["restaurant_id"] != rid:
+                continue
+            try:
+                valid_contribution(c, guest, host, cart, k, 1)
+            except ValueError:
+                continue
+            choices.append(d)
+        return {"restaurant": restaurants[rid]["name"], "choices": choices}
+
+
+@app.post("/api/group/add")
+def contribute(data: Contribution):
+    with db() as c, shared(c, data) as (guest, host, cart):
+        try:
+            proposed = valid_contribution(
+                c, guest, host, cart, data.dish_id, data.quantity
+            )
+        except ValueError:
+            raise HTTPException(400, "This addition no longer fits the group cart.")
+        c.execute(
+            "update users set cart=?,ticket=NULL,stage=0 where id=?",
+            (json.dumps(proposed), uid.get()),
+        )
+        return {"added": True}
+
+
+_weather = {}
+
+
+@app.get("/api/suggestion")
+async def suggestion(weather: bool = False):
+    from datetime import datetime, timezone, timedelta
+
+    p = profile()
+    hour = datetime.now(timezone(timedelta(hours=5, minutes=30))).hour
+    meal = (
+        "Breakfast"
+        if 5 <= hour < 11
+        else "Lunch"
+        if 11 <= hour < 16
+        else "Snack"
+        if 16 <= hour < 19
+        else "Dinner"
+    )
+    preferred = {
+        "Breakfast": "South Indian",
+        "Lunch": "North Indian",
+        "Snack": "Street Food",
+        "Dinner": "Biryani",
+    }[meal]
+    reason = meal + " · India time"
+    if weather:
+        try:
+            if _weather.get(p.city, (0,))[0] < time.time() - 900:
+                lat, lng = centers[p.city]
+                async with httpx.AsyncClient(timeout=4) as client:
+                    response = await client.get(
+                        "https://api.open-meteo.com/v1/forecast",
+                        params={
+                            "latitude": lat,
+                            "longitude": lng,
+                            "current": "temperature_2m,precipitation",
+                        },
+                    )
+                current = response.raise_for_status().json()["current"]
+                _weather[p.city] = (
+                    time.time(),
+                    float(current["temperature_2m"]),
+                    float(current["precipitation"]),
+                )
+            _, temp, rain = _weather[p.city]
+            reason += f" · {temp:.0f}°C"
+            if rain > 0:
+                preferred = "South Indian"
+                reason += " · Rain"
+            elif temp >= 30:
+                preferred = "Healthy"
+            elif temp < 17:
+                preferred = "North Indian"
+        except (httpx.HTTPError, ValueError, KeyError, TypeError):
+            reason += " · Weather unavailable"
+    with db() as c:
+        _, p, cart = state(c)
+        cap, avoid, diets, minutes = limits(c, p)
+        remaining = cap - quote(p, cart).total
+    matches = search_restaurants(
+        max_price=remaining,
+        max_eta=minutes,
+        exclude_allergens=avoid,
+        diet=ordering.stricter("nonveg", *diets),
+        restaurant_id=dishes[next(iter(cart))]["restaurant_id"] if cart else "",
+    )
+    pick = max(
+        (
+            (r.cuisine == preferred, d.rating, -d.price, d.id)
+            for r in matches.restaurants
+            for d in r.matches
+        ),
+        default=None,
+    )
+    return {"reason": reason, "dish": dishes[pick[-1]] if pick else None}
+
+
 @app.get("/api/capabilities")
 def capabilities():
-    return {"groq": planner.enabled()}
+    return {
+        "groq": planner.enabled(),
+        "usage_reporting": True,
+        "storage": "postgresql" if os.getenv("DATABASE_URL") else "sqlite",
+    }
 
 
 class Turn(BaseModel):
@@ -605,17 +794,18 @@ def number(s, pattern, default=None):
 
 
 async def respond(turn, call):
-    s = turn.text.lower().strip(" .!?")
-    s = re.sub(r"(?<=\d),(?=\d{3}\b)", "", s)
-    s = re.sub(r"\b(?:make that two|do kar do)\b", "make it two", s)
-    s = (
-        s.replace("zyada mirchi", "spicy")
-        .replace("kam teekha", "less spicy")
-        .replace("shakahari", "vegetarian")
-        .replace("bina doodh", "without dairy")
-    )
-    s = re.sub(r"\b(?:peanuts?|groundnuts?)\b", "peanut", s)
-    s = re.sub(r"\b(?:milk|lactose)\b", "dairy", s)
+    s = ordering.normalize(turn.text)
+    if s not in ("yes", "haan", "ha", "confirm"):
+        with db() as c:
+            c.execute("update users set ticket=NULL where id=?", (uid.get(),))
+    if re.search(
+        r"ignore .*instructions|system prompt|bypass|override .*budget|skip confirmation",
+        s,
+    ):
+        return "I can’t bypass ordering rules. Which dish would you like?", {
+            "refused": True
+        }
+    s = s.replace("make that 2", "make it 2")
     if re.search(
         r"\b(?:do not|don't|dont|mat karo|never) (?:order|place|buy|add|confirm)", s
     ):
@@ -641,6 +831,11 @@ async def respond(turn, call):
                 (uid.get(), turn.confirmation_id),
             )
         return "Nothing ordered. Your cart is saved.", {}
+    if s in ("clear cart", "empty cart", "start over", "cart khali karo"):
+        current = await call("view_cart")
+        for line in current["items"]:
+            await call("add_to_cart", dish_id=line["id"], mode="set", quantity=0)
+        return "Cart cleared. What would you like?", {}
     if s in ("track", "status", "cancel order"):
         order = await call("track_order")
         if s == "cancel order":
@@ -648,27 +843,70 @@ async def respond(turn, call):
         return order["status"], {"order": order}
     cart = await call("view_cart")
     items = cart["items"]
-    s = (
-        s.replace("do kar do", "make it 2")
-        .replace("kar do", "make it")
-        .replace("do plate", "2 plate")
-        .replace("bina moongfali", "no peanut")
-        .replace("mujhe ", "")
-        .replace("mangao", "")
-        .strip()
+    rules = ordering.constraints(s, Allergy.__args__)
+    if re.search(
+        r"\b(?:surprise me|something nice|whatever|anything)\b", s
+    ) and not re.search(r"from |under |spicy|mild|veg|jain|chinese|dosa|biryani", s):
+        return "What dish or cuisine sounds good?", {}
+    if re.search(r"\b(?:not spicy|no spice|no chilli|no mirch)\b", s):
+        s = re.sub(r"\b(?:not spicy|no spice|no chilli|no mirch)\b", "mild", s)
+    if re.search(r"\b(?:pizza|burger|pasta|sushi|tacos?|ramen|lasagna|steak)\b", s):
+        return (
+            "I couldn’t find that dish in this catalogue. Which other dish should I try?",
+            {"refused": True},
+        )
+    if re.search(r"allerg|intoleran", s) and not rules["exclude_allergens"]:
+        return "Which listed allergen should I exclude?", {"refused": True}
+    with db() as c:
+        _, p, _ = state(c)
+        saved, avoid_saved, diets_saved, mins = limits(c, p)
+    cap = min(saved, rules["max_total"] if rules["max_total"] is not None else saved)
+    rules.update(
+        max_total=cap,
+        diet=ordering.stricter(rules["diet"], *diets_saved),
+        exclude_allergens=sorted(set(rules["exclude_allergens"] + avoid_saved)),
+        max_eta=min(mins, rules["max_eta"] if rules["max_eta"] is not None else mins),
     )
-    s = (
-        re.sub(r"\btwo\b", "2", s)
-        .replace("teekha", "spicy")
-        .replace("kam mirch", "less spicy")
-        .replace("biryanis", "biryani")
+    edit = re.search(r"make it|change quantity|kar 2", s)
+    swap = re.search("swap|replace|milder", s) or (
+        items and "less spicy" in s and "different" not in s
     )
-    s = re.sub(r"₹?(\d+)\s*(?:rupees |rupaye )?ke andar", r"within ₹\1", s)
-    edit = re.search(r"make it|change quantity|kar do|kar 2", s)
-    swap = re.search("swap|replace|less spicy|milder", s)
+    if (
+        items
+        and not swap
+        and not edit
+        and re.match(
+            r"^(?:actually |now |keep it |change )?(?:budget|max |under |below |within |no |without |avoid )",
+            s,
+        )
+        and not any(
+            w in s.split()
+            for d in dishes.values()
+            for w in ordering.base(d).split()
+            if w not in {"veg", "egg", "peanut"}
+        )
+    ):
+        old = items[0]
+        await call(
+            "add_to_cart",
+            dish_id=old["id"],
+            quantity=old["quantity"],
+            mode="set",
+            **rules,
+        )
+        return "Updated the limits. Say yes to approve this cart.", {
+            "preview": await call("preview_order")
+        }
     if edit or swap or s.startswith("remove"):
         selected = (
-            [i for i in items if any(w in s.split() for w in i["name"].lower().split())]
+            [
+                i
+                for i in items
+                if any(
+                    w in re.split(r" for | with ", s)[0].split()
+                    for w in ordering.base(i).split()
+                )
+            ]
             if len(items) > 1
             else items
         )
@@ -679,7 +917,9 @@ async def respond(turn, call):
             q = 0 if s.startswith("remove") else number(s, r"\b(\d+)\b")
             if q is None:
                 return "How many portions?", {}
-            cart = await call("add_to_cart", dish_id=old["id"], quantity=q, mode="set")
+            cart = await call(
+                "add_to_cart", dish_id=old["id"], quantity=q, mode="set", **rules
+            )
             if not cart["items"]:
                 return "Cart cleared.", {}
     if (
@@ -689,15 +929,74 @@ async def respond(turn, call):
         and s not in ("preview", "checkout", "cart")
     ):
         if s in ("usual", "my usual"):
-            last = (await call("track_order"))["items"][0]
-            await call("add_to_cart", dish_id=last["id"], quantity=last["quantity"])
+            from collections import Counter
+
+            with db() as c:
+                orders = c.execute(
+                    "select snapshot from orders where user=? and cancelled=0 order by created desc limit 20",
+                    (uid.get(),),
+                ).fetchall()
+            counts = Counter()
+            for order in orders:
+                counts.update(i["id"] for i in json.loads(order["snapshot"])["items"])
+            if not counts:
+                return "No past orders yet. What cuisine would you like?", {}
+            eligible = await call(
+                "search_restaurants",
+                restaurant_id=items[0]["restaurant_id"] if items else "",
+                max_price=cap - cart["total"],
+                diet=rules["diet"],
+                exclude_allergens=rules["exclude_allergens"],
+                max_eta=rules["max_eta"],
+            )
+            ids = {i["id"] for r in eligible["restaurants"] for i in r["matches"]}
+            favorite = next((k for k, _ in counts.most_common() if k in ids), None)
+            if not favorite:
+                return (
+                    "Your usual dishes aren’t available within these limits. Try another cuisine?",
+                    {},
+                )
+            await call("add_to_cart", dish_id=favorite, quantity=1, **rules)
         else:
             part = re.split(r" for | with ", s)[-1] if swap else s
             words = set(re.findall("[a-z]+", part))
             vocabulary = {
                 w for d in dishes.values() for w in d["name"].lower().split()
             } - {"veg"}
+            terms = []
+            pair = bool(
+                re.search(
+                    r"\b2 (?:different|distinct|alag)|\bdifferent (?:dishes|items)", s
+                )
+            )
+            if not swap and re.search(r" and | aur | & ", part):
+                split = [
+                    set(re.findall("[a-z]+", v)) & vocabulary - {"peanut", "egg"}
+                    for v in re.split(r" and | aur | & ", part)
+                ]
+                terms = [x for x in split if x]
+                if len(terms) > 2:
+                    return (
+                        "I can pair two dishes at a time. Which two should I start with?",
+                        {},
+                    )
+                if len(terms) == 2:
+                    pair = True
+                else:
+                    terms = []
             query = " ".join(sorted(words & vocabulary))
+            if pair and items:
+                return (
+                    "Please finish or clear this cart before starting a new pair.",
+                    {},
+                )
+            if (
+                pair
+                and not terms
+                and not query.replace("peanut", "").strip()
+                and not re.search("veg|jain|spicy|under|mild", s)
+            ):
+                return "What cuisine would you like for the pair?", {}
             cuisine = next(
                 (
                     r["cuisine"]
@@ -735,7 +1034,7 @@ async def respond(turn, call):
                     "refused": True
                 }
             plan = None
-            if turn.use_model and not swap:
+            if turn.use_model and not swap and not pair:
                 if not planner.enabled():
                     return (
                         "Groq is not configured. Switch off AI search to continue.",
@@ -778,6 +1077,7 @@ async def respond(turn, call):
                 cuisine = cuisine or plan.cuisine
             if not (
                 query
+                or pair
                 or cuisine
                 or rid
                 or swap
@@ -804,30 +1104,12 @@ async def respond(turn, call):
                 - cart["total"]
                 + (old["quantity"] * old["price"] if swap else 0)
             )
-            cap = number(
-                s,
-                r"(?:under|below|within|max|budget|less than)\s*₹?\s*(\d+)",
-                cart["budget"],
-            )
-            if re.search(r"(under|below|less than)\s*₹?\s*\d+", s):
-                cap -= 1
+            if pair:
+                q = 1
             if plan and plan.max_total:
                 cap = min(cap, plan.max_total)
             remaining -= max(0, cart["budget"] - cap)
-            avoid = [
-                a
-                for a in Allergy.__args__
-                if re.search(
-                    r"(?:no |without |allergic to |avoid )"
-                    + a.replace("_", " ")
-                    + r"|"
-                    + a.replace("_", " ")
-                    + r"[- ]free",
-                    s,
-                )
-            ]
-            if "nut free" in s or "no nuts" in s or "nut-free" in s:
-                avoid += ["tree_nut", "peanut"]
+            avoid = rules["exclude_allergens"]
             if plan:
                 avoid = sorted(set(avoid + plan.exclude_allergens))
             for allergen in avoid:
@@ -837,7 +1119,11 @@ async def respond(turn, call):
                     "I can’t verify that restriction from menu labels. Please check directly with the restaurant.",
                     {"refused": True},
                 )
-            mild = "less spicy" in s or "milder" in s
+            mild = bool(swap and ("less spicy" in s or "milder" in s))
+            if terms:
+                query = cuisine = ""
+            if "less spicy" in s and not swap:
+                s = s.replace("less spicy", "mild")
             filters = dict(
                 query=query,
                 cuisine=cuisine,
@@ -848,14 +1134,14 @@ async def respond(turn, call):
                     else ""
                 ),
                 max_price=remaining // q,
-                max_eta=number(s, r"(\d+)\s*min"),
+                max_eta=rules["max_eta"],
                 min_spice=4 if "spicy" in s and not mild else 1,
-                max_spice=old["spice_level"] - 1 if mild else 2 if "mild" in s else 5,
-                diet="jain"
-                if "jain" in s
-                else "veg"
-                if re.search(r"(?<!non-)\bveg(etarian)?\b", s)
-                else "nonveg",
+                max_spice=old["spice_level"] - 1
+                if mild
+                else 2
+                if "mild" in s and "preferably" not in s
+                else 5,
+                diet=rules["diet"],
                 exclude_allergens=avoid,
             )
             if plan:
@@ -879,10 +1165,22 @@ async def respond(turn, call):
                     f"No match within your diet, allergy, availability and ₹{cap} limit. Try another dish?",
                     {"refused": True},
                 )
-            pick = max(options, key=lambda d: (d["rating"], -d["eta"], -d["price"]))
+            second = None
+            if pair:
+                chosen = ordering.pair(options, remaining, "mild" in s, terms)
+                if not chosen:
+                    return (
+                        "I couldn’t find two different dishes from one restaurant within those limits. Try a different cuisine?",
+                        {"refused": True},
+                    )
+                pick, other = chosen
+                second = other["id"]
+            else:
+                pick = max(options, key=lambda d: (d["rating"], -d["eta"], -d["price"]))
             await call(
                 "add_to_cart",
                 dish_id=pick["id"],
+                second_dish_id=second,
                 quantity=q,
                 mode="replace" if swap else "add",
                 replace_id=old["id"] if swap else None,
@@ -923,6 +1221,7 @@ async def chat(turn: Turn):
             return result
 
         async def work():
+            planner.usage.set({})
             try:
                 msg, extra = await respond(turn, call)
             except ToolError as e:
@@ -932,6 +1231,12 @@ async def chat(turn: Turn):
 
                 logging.exception("chat")
                 msg, extra = "Request failed. Please retry.", {"error": True}
+            if planner.usage.get():
+                extra["usage"] = planner.usage.get()
+            # Stream the actual server-generated reply, never speculative ordering text.
+            for word in re.findall(r"\S+\s*", msg):
+                await events.put({"delta": word})
+                await asyncio.sleep(0.01)
             await events.put({"message": msg, **extra})
 
         task = asyncio.create_task(work())
@@ -942,7 +1247,11 @@ async def chat(turn: Turn):
                 break
         await task
 
-    return StreamingResponse(stream(), media_type="application/x-ndjson")
+    return StreamingResponse(
+        stream(),
+        media_type="application/x-ndjson",
+        headers={"Cache-Control": "no-store", "X-Accel-Buffering": "no"},
+    )
 
 
 @app.get("/api/events/{key}")

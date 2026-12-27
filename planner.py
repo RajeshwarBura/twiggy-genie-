@@ -1,6 +1,11 @@
 """Optional Groq function calling. Only a validated search proposal can leave this module."""
 
 import json
+import time
+from contextvars import ContextVar
+
+usage = ContextVar("usage", default=None)
+
 import os
 from typing import Literal
 import httpx
@@ -61,6 +66,7 @@ async def propose(text, items):
         ],
         "tool_choice": "auto",
     }
+    start = time.perf_counter()
     async with httpx.AsyncClient(timeout=10) as client:
         res = await client.post(
             "https://api.groq.com/openai/v1/chat/completions",
@@ -80,6 +86,15 @@ async def propose(text, items):
                 headers={
                     "Authorization": "Bearer " + os.environ["GROQ_API_KEY"].strip()
                 },
+            )
+        if usage.get() is not None:
+            tokens = res.json().get("usage", {}) if res.is_success else {}
+            usage.get().update(
+                model=body["model"],
+                elapsed_ms=round(1000 * (time.perf_counter() - start), 2),
+                prompt_tokens=tokens.get("prompt_tokens"),
+                completion_tokens=tokens.get("completion_tokens"),
+                status=res.status_code,
             )
         calls = (
             res.raise_for_status().json()["choices"][0]["message"].get("tool_calls")

@@ -6,6 +6,7 @@ import unittest
 from unittest.mock import patch
 from concurrent.futures import ThreadPoolExecutor
 
+os.environ.pop("DATABASE_URL", None)
 tmp = tempfile.TemporaryDirectory()
 os.environ["DB"] = tmp.name + "/test.db"
 import app
