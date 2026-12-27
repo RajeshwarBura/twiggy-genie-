@@ -4,7 +4,7 @@ A simulated food ordering service for six Indian cities. The included dataset ha
 
 ## Try the live demo
 
-[Open Twiggy Genie](https://twiggy-genie-uzb4.onrender.com/) and create a test account. Try Bengaluru, vegetarian, peanut allergy and a ₹500 budget. Ask for “spicy dinner under ₹300” and check the cart before approving. Enable AI search to use Groq. The free service can take a minute to wake up and may lose accounts on restart.
+[Open Twiggy Genie](https://twiggy-genie-uzb4.onrender.com/) and create a test account. Try Bengaluru, vegetarian, peanut allergy and a ₹500 budget. Ask for “spicy dinner under ₹300” and check the cart before approving. Enable AI search to use Groq. The free service can take a minute to wake up. The hosted demo uses Neon PostgreSQL 16 for persistent storage.
 
 The [MCP endpoint](https://twiggy-genie-uzb4.onrender.com/mcp) requires a bearer token. Opening it directly in a browser can return “Invalid or expired token”. Use the homepage for the web demo.
 
@@ -98,6 +98,8 @@ The earlier hosted version a54b11b passed 19/40 in a faster run with seven rate-
 
 ## Persistent storage
 
+The hosted Render service uses a pooled Neon PostgreSQL connection configured privately on the service. A live redeploy test verified that the existing session could retrieve its cart and a fresh login recovered the same profile, cart and simulated order. The previous temporary SQLite demo records were not imported.
+
 Set DATABASE_URL privately on Render to a dedicated PostgreSQL connection string, for example a Neon pooled URL with sslmode=require. Keep it out of Git. Unset DATABASE_URL to use SQLite at DB. PostgreSQL schema creation runs at startup. Switching stores starts an empty database and does not import old SQLite sessions. Back up any data you need before switching. A local PostgreSQL 16 instance passed the integration and regression checks. Verify remote persistence by signing in again after a service restart. A free web instance can still sleep regardless of database choice.
 
 ## Status and deployment
@@ -108,7 +110,7 @@ Build with `docker build -t twiggy .` and run with `docker run -p 8000:8000 -v t
 
 ## Render setup
 
-[Deploy on Render](https://render.com/deploy?repo=https://github.com/RajeshwarBura/twiggy-genie-) using the free Blueprint. Only proceed if the displayed cost is zero. This demo sleeps after inactivity and SQLite accounts, carts and orders can disappear after sleep, restart or redeploy. Use a fresh eval token if that happens. In Render choose New → Blueprint, connect the repository, review the free service and apply only if acceptable. The default works without a model key. Configure GROQ_API_KEY privately on the service for AI search. Run URL=https://YOUR-HOST python checks.py and repeat with evals.py. Verify a fresh session after any restart. Keep the deployment running for the full assessment period.
+[Deploy on Render](https://render.com/deploy?repo=https://github.com/RajeshwarBura/twiggy-genie-) using the free Blueprint. Only proceed if the displayed cost is zero. New Blueprint installations default to temporary SQLite until you configure DATABASE_URL. SQLite accounts, carts and orders on the free instance can disappear after sleep, restart or redeploy. Use a fresh eval token if that happens. In Render choose New → Blueprint, connect the repository, review the free service and apply only if acceptable. The default works without a model key. Configure GROQ_API_KEY privately on the service for AI search. Run URL=https://YOUR-HOST python checks.py and repeat with evals.py. Verify a fresh session after any restart. Keep the deployment running for the full assessment period.
 
 GitHub Actions is configured to test every push and pull request. See WALKTHROUGH.md for a rehearsal, examples and limitations.
 
