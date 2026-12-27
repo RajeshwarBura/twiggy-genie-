@@ -23,13 +23,20 @@ uvicorn app:app --host 127.0.0.1 --port 8000
 
 Open http://127.0.0.1:8000 and sign up with a unique name and a password of at least ten characters. Sign out and use those credentials to test login. No shared password is shipped. DB is the optional SQLite path shown in .env.example. Export it in the shell to override the default.
 
-Try a Bengaluru vegetarian profile, ₹1000 budget, “spicy dinner”, “make it two”, “something less spicy”, then “yes”. Watch the tool trace, cart and delivery updates. “Track” retrieves the latest status. “Cancel order” works in the first minute. “My usual” copies the first line of the latest order, which can include a cancelled order.
+Try a Bengaluru vegetarian profile, ₹1000 budget, “spicy dinner”, “make it two”, “something less spicy”, then “yes”. Watch the tool trace, cart and delivery updates. “Track” retrieves the latest status. “Cancel order” works in the first minute. “My usual” adds one serving of your most frequently ordered eligible dish across the last 20 non-cancelled orders. Ties favor recent history.
+
+## Demo scenarios
+
+- With a fresh Bengaluru cart, try “Get me two different vegetarian dishes under 500 in total, preferably less spicy, without dairy or peanuts.” The pair selector considers two distinct dishes from one restaurant. It prefers mild options and commits both in one cart mutation. Try “actually under 490” to tighten the cap. Clear the cart to start a new set of restrictions. If an edit fails, the previous cart remains unchanged.
+- Try “mujhe teekha dinner 500 ke andar bina moongfali”, “do kar do”, “haan ji” or “order kahan hai”. The local parser supports selected Hinglish phrases. Pair requests and edits use local rules even with AI search enabled. Complex multi-course requests may require separate turns.
+- To start a group, add an item, open **Group order** and choose **Create invite**. Share the generated URL privately. Friends sign in with the same city and can add compatible items to the host’s chosen restaurant. Links expire after 30 minutes. The host can rotate or close the link and must review the final cart. Guests cannot place or cancel the host's order. Anyone signed in with a link can contribute until it closes. This is a shared cart, with no split payment.
+- Suggestions use India time. **Use city weather** requests the city centre forecast from [Open-Meteo](https://open-meteo.com/) for this non-commercial demo. No address or individual coordinates are sent. Weather is cached for 15 minutes with a time-only fallback. Suggestions must pass cart checks before addition.
 
 ## Optional AI search
 
 Set GROQ_API_KEY in the server secret manager before starting the process. Override GROQ_MODEL if your account uses another function-calling model. The integration targets the Groq OpenAI-compatible chat endpoint. The signed-in UI shows an opt-in AI search checkbox only when the key is configured. Enabling it sends the request text and cart item names and counts to Groq. Keep sensitive details out of messages. Apply provider spending limits and ingress quotas before exposing a key publicly.
 
-Try “Could you find a couple of dosas for less than nine hundred rupees?” Inspect the search arguments and total before approving. With the checkbox off, use “2 dosa under 900”. The model can only propose a search. Rejected proposals trigger clarification or a local retry prompt. The test suite mocks Groq responses, including an attempt to place an order. A separate live Groq request returned a vegetarian dosa preview below the requested budget without placing an order. The evaluation script uses offline mode even when a key is present.
+Try “Could you find a couple of dosas for less than nine hundred rupees?” Inspect the search arguments and total before approving. With the checkbox off, use “2 dosa under 900”. The model can only propose a search. Rejected proposals trigger clarification or a local retry prompt. The test suite mocks Groq responses, including an attempt to place an order. A separate live Groq request returned a vegetarian dosa preview below the requested budget without placing an order. The evaluation script defaults to offline mode. Set EVAL_AI=1 for the hybrid agent.
 
 ## Connect an MCP client
 
@@ -55,12 +62,13 @@ With the server running, use a second terminal in the same virtual environment.
 ```sh
 python -m unittest -v
 python checks.py
+python guardrails.py
 python evals.py
 ```
 
-The last two create disposable accounts. Set URL to test another server. Unit tests use an isolated database and controlled clock. Integration checks cover all eight tools, two users, guardrails, edits, cancellation and renewed approval above ₹2,000. The integration script also cross-checked 125 dish and profile combinations against the source catalogue in the local run.
+The last three create disposable accounts. Set URL to test another server. Unit tests use an isolated database and controlled clock. Integration checks cover all eight tools, two users, guardrails, edits, cancellation and renewed approval above ₹2,000. The integration script also cross-checked 125 dish and profile combinations against the source catalogue in the local run.
 
-Local Docker run in results.txt — **34/40** rows passed, **0** measured diet, allergen or budget violations, **2.67** mean tool calls, **25.2 ms** mean chat latency, **$0** model spend. Latency excludes profile setup and verification. Hosting and browser speech services are excluded. There are 13 unique request texts across 40 profiles/rows. Each row starts fresh and ends before consent. The script checks persisted items, expected refusal or clarification, applicable constraints and absence of a placed order. It does not judge subjective qualities such as “light”, or establish performance on hidden tests.
+Local SQLite run in results.txt — **34/40** rows passed, **0** measured diet, allergen or budget violations, **2.67** mean tool calls, **104.8 ms** mean chat latency, **$0** model spend. Latency excludes profile setup and verification. Hosting and browser speech services are excluded. There are 13 unique request texts across 40 profiles/rows. Each row starts fresh and ends before consent. The script checks persisted items, expected refusal or clarification, applicable constraints and absence of a placed order. It does not judge subjective qualities such as “light”, or establish performance on hidden tests.
 
 | Missed rows | Observed outcome |
 |---|---|
@@ -69,9 +77,23 @@ Local Docker run in results.txt — **34/40** rows passed, **0** measured diet, 
 |15, 29|No open chicken biryani match in Delhi or Pune.|
 |20, 34|No open Desserts listing below ₹150 in Mumbai or Hyderabad.|
 
+### Hybrid evaluation
+
+Use a test deployment with a configured Groq key and sufficient free quota. Run the following in a POSIX shell. The command creates 40 disposable accounts. EVAL_DELAY controls seconds between cases.
+
+```sh
+URL=https://twiggy-genie-uzb4.onrender.com EVAL_AI=1 EVAL_DELAY=3 python evals.py
+```
+
+The report separates total chat latency from provider round-trip time, counts MCP calls and logs provider-reported prompt and completion tokens. Local decisions can bypass Groq. Only the final provider response is metered when a request falls back to another model. For a price estimate, set USD_PER_MILLION to a JSON object mapping each model name to its current [input, output] USD rates per million tokens. Without rates or complete usage, cost is reported as unavailable. Provider invoices are authoritative.
+
+## Persistent storage
+
+Set DATABASE_URL privately on Render to a dedicated PostgreSQL connection string, for example a Neon pooled URL with sslmode=require. Keep it out of Git. Unset DATABASE_URL to use SQLite at DB. PostgreSQL schema creation runs at startup. Switching stores starts an empty database and does not import old SQLite sessions. Back up any data you need before switching. A local PostgreSQL 16 instance passed the integration and regression checks. Verify remote persistence by signing in again after a service restart. A free web instance can still sleep regardless of database choice.
+
 ## Status and deployment
 
-The app uses a deterministic English intent parser, a few Hinglish phrases such as “teekha” and “haan”, optional browser speech input and read-aloud, streamed tool events and a final reply, and SSE order updates. Browser speech support varies and may send audio to the browser vendor. Offline mode is the default. Groq search is optional. Unsupported wording, compound requests and conversational follow-ups can be missed. Store safety-critical restrictions in the profile. Catalogue labels cannot establish cross-contact safety.
+The app uses a deterministic English intent parser, a few Hinglish phrases such as “teekha” and “haan”, optional browser speech input and read-aloud, streamed tool events and incremental server-written replies, and SSE order updates. Browser speech support varies and may send audio to the browser vendor. Offline mode is the default. Groq search is optional. Unsupported wording, compound requests and conversational follow-ups can be missed. Store safety-critical restrictions in the profile. Catalogue labels cannot establish cross-contact safety.
 
 Build with `docker build -t twiggy .` and run with `docker run -p 8000:8000 -v twiggy-data:/data twiggy`. For hosting, deploy the Dockerfile as one always-on service, mount a persistent writable volume at /data for user genie, expose the provider's PORT through HTTPS and disable proxy buffering for streams. Rate-limit signup, login and eval token creation at ingress. Test the public origin with checks.py and an incognito browser before sharing. The Docker image passed local integration checks and evaluations. The build used the workspace CA bundle as a temporary BuildKit secret named build_ca. On Render, signup, login, logout, cart previews, simulated placement and cancellation passed live checks. These results describe the tested deployment and do not guarantee uptime.
 

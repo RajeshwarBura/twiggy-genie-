@@ -7,7 +7,7 @@ REST client → bearer middleware → /api/<tool> → validated arguments
                                       ↓
                        shared Python commerce functions
                            ↙                     ↘
-             read-only catalogue JSON          SQLite
+             read-only catalogue JSON          SQLite or PostgreSQL
 Browser ← authenticated SSE ← simulated status from order timestamps
 ```
 
@@ -16,6 +16,14 @@ Browser ← authenticated SSE ← simulated status from order timestamps
 Signups store a random salt and scrypt password hash. Sessions map a SHA-256 digest of a random token to one user and an expiry. Eval accounts have no password. Middleware sets a request-local user id. Tool parameters cannot select another account. The browser keeps its token in session storage, so same-origin script compromise is a risk. Logout revokes the current token. Production needs abuse controls, expired account cleanup, TLS and backups.
 
 Users hold a validated JSON profile, a dish-to-quantity cart and the current confirmation state. Limits holds additional cart restrictions keyed by user. Orders contain a random id, owner, creation time, immutable priced cart snapshot and cancellation flag. The simulator does not dispatch to a physical address. SQLite BEGIN IMMEDIATE serializes even short reads for simplicity. This favors a single small instance. At higher load use row-level transactional locking and separate cart lines in Postgres.
+
+## Shared carts, history and contextual suggestions
+
+An invite maps a hashed random token to one owner for 30 minutes. Group endpoints authenticate guests and constrain their access to eligible menu items and append operations. The owner identity is scoped to the transaction and restored afterwards. Each addition checks guest restrictions, host limits and restaurant consistency, and revokes the current checkout ticket. Checkout, emptying the cart or changing profiles removes the invite. The creating browser checks for changes every six seconds. Group ordering requires no extra MCP tools.
+
+The cart supports a second dish in the same add transaction. The pair selector evaluates within-restaurant combinations, rejects repeated base dish names and checks the combined total before applying soft spice preferences. Preference memory counts occurrences in up to 20 recent non-cancelled orders, then filters for current eligibility. Time and optional city weather suggestions are separate from the model. Chat streams NDJSON tool events and word-sized chunks of a validated reply, followed by a structured final result. This is server text streaming, not provider token streaming.
+
+storage.py selects PostgreSQL when DATABASE_URL is configured. A transaction-scoped advisory lock preserves the original single-writer semantics. This simple adapter serializes reads too, and opens a connection per transaction. A high-volume system should pool connections and lock only relevant carts. SQLite remains the default for offline testing. Unit tests ignore external database URLs.
 
 ## Optional model boundary
 
@@ -31,4 +39,4 @@ For opted-in searches, planner.py sends the request and minimal cart context ove
 
 ## Next engineering priorities
 
-Verify the optional model on live requests, retain the deterministic checkout rules, and test paraphrases and mixed constraints on an independent set. Add external-client approval UX and persistent delivery snapshots before any real fulfilment.
+Continue testing the optional model on new requests, retain the deterministic checkout rules, and test paraphrases and mixed constraints on an independent set. Add external-client approval UX and persistent delivery snapshots before any real fulfilment.

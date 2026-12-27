@@ -4,11 +4,11 @@ Start the server and keep app.py, planner.py, test_domain.py and results.txt ope
 
 ## Minutes 0–4 · Show a transaction
 
-Ask for “spicy dinner”, then “make it two”, then “something less spicy”. Open each trace. Check quantities, spice level and total. Say “no”, review again and approve. Show the status update. Explain why the order id appears only after approval. Voice input puts text into the composer for review.
+Ask for “spicy dinner”, then “make it two”, then “something less spicy”. Open each trace. Check quantities, spice level and total. Say “no”, review again and approve. Show the status update. Explain why the order id appears only after approval. Voice input puts text into the composer for review. For a second demo, clear the cart and ask for two different vegetarian dishes under ₹500 without dairy or peanuts. Point out that price and allergen checks are mandatory and mildness can be a preference.
 
 ## Minutes 4–8 · Follow the data
 
-Show the token endpoint, auth middleware and state function. Each request has its own user context. A user cannot pass a different owner id to a tool. Inspect the table definitions. Point out the trade-off of serializing database work with BEGIN IMMEDIATE. Show how the ETA uses location, rounded travel time and maximum prep time. Address text does not geocode automatically.
+Show the token endpoint, auth middleware and state function. Each request has its own user context. A user cannot pass a different owner id to a tool. Inspect the table definitions. Point out the trade-off of serializing database work with BEGIN IMMEDIATE on SQLite and a transaction advisory lock on PostgreSQL. Show how the ETA uses location, rounded travel time and maximum prep time. Address text does not geocode automatically.
 
 ## Minutes 8–12 · Defend the confirmation design
 
@@ -16,7 +16,7 @@ Open preview_order, ticket and place_order. Explain why a prompt cannot enforce 
 
 ## Minutes 12–15 · Explain model boundaries
 
-Show planner.propose and respond. The optional Groq function call proposes a search. The server rejects any other tool, validates fields, intersects constraints, picks a matching item and shows a preview. The model receives request text and minimal cart context. It receives no token, confirmation id, address record or restaurant description. Free text can contain sensitive information. The model path has mocked tests and needs live verification with an API key. Demonstrate test_disallowed_call.
+Show planner.propose and respond. The optional Groq function call proposes a search. The server rejects any other tool, validates fields, intersects constraints, picks a matching item and shows a preview. The model receives request text and minimal cart context. It receives no token, confirmation id, address record or restaurant description. Free text can contain sensitive information. Show mocked rejection tests and the separate live verification workflow. Demonstrate test_disallowed_call.
 
 ## Minutes 15–18 · Discuss a failure honestly
 
