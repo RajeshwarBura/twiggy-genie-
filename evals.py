@@ -39,7 +39,7 @@ if __name__ == "__main__":
     restaurants = {r["id"]: r for r in json.load(open("data/restaurants.json"))}
     for case in cases:
         if AI and times:
-            time.sleep(float(os.getenv("EVAL_DELAY", "3")))
+            time.sleep(float(os.getenv("EVAL_DELAY", "7")))
         p = case["profile"]
         e = case["expect"]
         session(p)
@@ -50,6 +50,9 @@ if __name__ == "__main__":
         if out.get("usage"):
             usage.append(out["usage"])
             print("model", json.dumps(usage[-1]))
+        if AI and "(429," in out.get("message", ""):
+            print("Provider rate limit. Counting a miss and pausing for one minute.")
+            time.sleep(60)
         c = post("view_cart")
         items = c["items"]
         bad = c["total"] > min(p.get("budget", 1000), e.get("max_total", 10000)) or any(

@@ -135,3 +135,73 @@ class PlannerTests(unittest.IsolatedAsyncioTestCase):
         await app.respond(app.Turn(text="nahi", confirmation_id=key), self.call)
         with self.assertRaises(ValueError):
             app.place_order(key)
+
+    async def test_meal_description(self):
+        _, out = await self.simulate(
+            "search_restaurants",
+            {
+                "query": "vegetarian dinner",
+                "cuisine": "Seafood",
+                "max_eta": 1,
+                "diet": "veg",
+                "exclude_allergens": ["dairy"],
+            },
+            "a vegetarian dinner without dairy under 350",
+        )
+        self.assertLess(out["preview"]["total"], 350)
+        self.assertNotIn("dairy", out["preview"]["items"][0]["allergens"])
+
+    async def test_light_lunch(self):
+        _, out = await self.simulate(
+            "search_restaurants",
+            {
+                "query": "light jain lunch",
+                "cuisine": "South Indian",
+                "diet": "jain",
+                "max_spice": 1,
+            },
+            "get me a light jain lunch",
+        )
+        self.assertTrue(out["preview"]["items"][0]["jain_friendly"])
+
+    async def test_metered_response(self):
+        from unittest.mock import AsyncMock
+        import httpx
+        import json
+
+        usage = app.planner.usage.set({})
+        try:
+            payload = {
+                "usage": {"prompt_tokens": 81, "completion_tokens": 12},
+                "choices": [
+                    {
+                        "message": {
+                            "tool_calls": [
+                                {
+                                    "function": {
+                                        "name": "search_restaurants",
+                                        "arguments": json.dumps({"query": "dosa"}),
+                                    }
+                                }
+                            ]
+                        }
+                    }
+                ],
+            }
+            response = httpx.Response(
+                200, request=httpx.Request("POST", "https://example.org"), json=payload
+            )
+            with (
+                patch.dict(os.environ, GROQ_API_KEY="test"),
+                patch(
+                    "planner.httpx.AsyncClient.post",
+                    new=AsyncMock(return_value=response),
+                ),
+            ):
+                await app.planner.propose("a dosa", [])
+            measured = app.planner.usage.get()
+            self.assertEqual(measured["prompt_tokens"], 81)
+            self.assertEqual(measured["completion_tokens"], 12)
+            self.assertGreater(measured["elapsed_ms"], 0)
+        finally:
+            app.planner.usage.reset(usage)

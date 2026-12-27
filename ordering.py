@@ -147,3 +147,31 @@ def pair(options, remaining, soft_spice, terms):
         key=score,
         default=None,
     )
+
+
+def dish_words(query):
+    generic = {
+        "vegetarian",
+        "veg",
+        "nonveg",
+        "jain",
+        "eggless",
+        "food",
+        "dish",
+        "dishes",
+        "meal",
+        "meals",
+        "dinner",
+        "lunch",
+        "breakfast",
+        "snack",
+        "dessert",
+        "desserts",
+        "light",
+        "spicy",
+        "mild",
+        "something",
+        "any",
+        "healthy",
+    }
+    return " ".join(w for w in query.lower().split() if w not in generic)

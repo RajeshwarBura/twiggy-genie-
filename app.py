@@ -1073,8 +1073,17 @@ async def respond(turn, call):
                     )
                 if plan is None:
                     return "Which single dish or cuisine would you like?", {}
-                query = query or plan.query
-                cuisine = cuisine or plan.cuisine
+                # Meal descriptions and diets are filters, not literal catalogue names.
+                proposed = ordering.dish_words(plan.query)
+                query = query or proposed
+                if plan.cuisine and plan.cuisine.lower().rstrip("s") in s:
+                    cuisine = cuisine or plan.cuisine
+                if not re.search(
+                    r"\b(?:min(?:ute)?s?|hours?|hrs?|ghante|jaldi|quick|fast)\b", s
+                ):
+                    plan.max_eta = None
+                if not re.search(r"spic|mild|mirch|chilli|hot|fiery|heat", s):
+                    plan.min_spice, plan.max_spice = 1, 5
             if not (
                 query
                 or pair

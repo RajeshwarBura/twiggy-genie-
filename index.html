@@ -489,7 +489,13 @@
           say("Copy the selected invite link.");
         }
         clearInterval(pollGroup);
+        const expires = Date.now() + 1800000;
         pollGroup = setInterval(() => {
+          if (Date.now() >= expires) {
+            clearInterval(pollGroup);
+            $("link").hidden = true;
+            return;
+          }
           if (!busy && !document.hidden)
             refresh().catch(() => clearInterval(pollGroup));
         }, 6000);
@@ -606,6 +612,10 @@
         ? "₹" + c.total + " total • " + c.eta + " min"
         : "No dishes yet.";
       $("cart").append(total);
+      if (!c.total) {
+        clearInterval(pollGroup);
+        $("link").hidden = true;
+      }
       $("preview").disabled = !c.total;
       $("yes").hidden = !ticket;
     }

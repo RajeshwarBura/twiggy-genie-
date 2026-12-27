@@ -1,0 +1,34 @@
+name: Evaluate Groq on live sample cases
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: live-model-evaluation
+  cancel-in-progress: false
+jobs:
+  evaluate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env:
+      URL: https://twiggy-genie-uzb4.onrender.com
+      EVAL_AI: "1"
+      EVAL_DELAY: "8"
+      USD_PER_MILLION: ${{ vars.USD_PER_MILLION || '{}' }}
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+      - run: pip install -r requirements.txt
+      - name: Run all sample requests with AI enabled
+        shell: bash
+        run: |
+          python -u evals.py | tee model-results.txt
+          tail -3 model-results.txt >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: model-results
+          path: model-results.txt
